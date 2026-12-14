@@ -1,0 +1,25 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install poetry
+        run: pip install 'poetry>=2.0.0,<3.0.0'
+      - name: Install dependencies
+        run: poetry install --with dev --no-root
+      - name: Test
+        run: poetry run pytest -n auto
+      - name: Lint
+        run: |
+          poetry run ruff check .
+          poetry run black --check .

@@ -1,0 +1,100 @@
+{
+  "title": "Ocean factory worker",
+  "description": "Cookie-cutter Port Software Factory executor. Syncs Agent and Agent Session onto _agent / _agent_session and runs factory.task/v1 via start / abort / heartbeat.",
+  "icon": "AI",
+  "docs": "https://docs.port.io",
+  "recommendedInstallationMethod": "K8s",
+  "defaultInstallationId": "ocean-factory-worker",
+  "formMappingEnabled": true,
+  "features": [
+    {
+      "type": "exporter",
+      "section": "AI Agents",
+      "resources": [
+        {
+          "kind": "agent"
+        },
+        {
+          "kind": "session"
+        }
+      ]
+    }
+  ],
+  "saas": {
+    "enabled": false,
+    "liveEvents": {
+      "enabled": false
+    }
+  },
+  "configurations": [
+    {
+      "name": "sessionBaseUrl",
+      "type": "url",
+      "required": false,
+      "sensitive": false,
+      "default": "http://localhost:8000",
+      "description": "Public URL prefix used for session.url on catalog entities and factory reports, for example https://agents.acme.com."
+    },
+    {
+      "name": "mockStepSeconds",
+      "type": "number",
+      "required": false,
+      "sensitive": false,
+      "default": 0.5,
+      "description": "How long the cookie-cutter mock agent waits before reporting success. Replace the mock in factory/worker.py for a real agent."
+    }
+  ],
+  "actionsProcessingEnabled": true,
+  "actions": [
+    {
+      "name": "start",
+      "icon": "AI",
+      "description": "Create or continue a factory session from a factory.task/v1 envelope (Devin create_session / Claude trigger_agent). The Ocean run returns {dispatched, session} immediately. Finish the factory try only via POST /v1/factory/work-items/:id/report using task.report.token.",
+      "allowedExecutionIdentities": ["actor", "service_account"],
+      "inputs": [
+        {
+          "name": "task",
+          "title": "Factory task",
+          "type": "jqObject",
+          "description": "factory.task/v1 envelope. The ocean_worker outlet may also pass the envelope as the root execution properties; both are accepted.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "heartbeat",
+      "icon": "AI",
+      "description": "Send a progress report for a live factory session. Doubles as liveness. When the report response has open: false, the worker stops.",
+      "inputs": [
+        {
+          "name": "sessionId",
+          "title": "Session ID",
+          "type": "string",
+          "description": "The factory session id returned by start.",
+          "required": true
+        },
+        {
+          "name": "progress",
+          "title": "Progress",
+          "type": "string",
+          "description": "Optional human-visible status line posted as the factory report progress field.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "abort",
+      "icon": "AI",
+      "description": "Cancel a live factory session (Devin terminate_session / Claude cancel_session). Stops the background loop and reports outcome=error if the try is still open.",
+      "inputs": [
+        {
+          "name": "sessionId",
+          "title": "Session ID",
+          "type": "string",
+          "description": "The factory session id returned by start.",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

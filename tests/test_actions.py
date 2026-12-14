@@ -1,0 +1,143 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+import yaml
+
+from actions.abort_executor import AbortExecutor
+from actions.heartbeat_executor import HeartbeatExecutor
+from actions.start_executor import StartExecutor
+from factory.task import parse_factory_task
+from factory.worker import ExampleWorker
+from tests.conftest import REPORT_URL, sample_envelope
+
+
+def _run(properties: dict[str, Any]) -> SimpleNamespace:
+    return SimpleNamespace(
+        id="run-1",
+        execution_properties=properties,
+        output={},
+    )
+
+
+def _port_client() -> MagicMock:
+    client = MagicMock()
+    client.post_run_log = AsyncMock()
+    client.update_run_started = AsyncMock()
+    client.report_run_completed = AsyncMock()
+    return client
+
+
+@pytest.mark.asyncio
+async def test_start_dispatches_and_completes_ocean_run() -> None:
+    envelope = sample_envelope()
+    worker = ExampleWorker(mock_step_seconds=5.0)
+    session = await worker.start(parse_factory_task(envelope))
+    worker.dispatch = AsyncMock(return_value=session)  # type: ignore[method-assign]
+    executor = StartExecutor()
+    port_client = _port_client()
+    with (
+        patch("actions.start_executor.ocean") as ocean,
+        patch.object(executor, "worker", return_value=worker),
+        patch.object(executor, "register_entity", new=AsyncMock()),
+    ):
+        ocean.port_client = port_client
+        await executor.execute(_run(envelope))  # type: ignore[arg-type]
+
+    port_client.update_run_started.assert_awaited()
+    extra = port_client.update_run_started.await_args.kwargs["extra_output"]
+    assert extra["dispatched"] is True
+    assert extra["session"]["id"] == session.id
+    assert extra["session"]["url"] == session.url
+    port_client.report_run_completed.assert_awaited()
+    assert port_client.report_run_completed.await_args.args[1] is True
+
+
+@pytest.mark.asyncio
+async def test_start_rejects_bad_envelope() -> None:
+    executor = StartExecutor()
+    with pytest.raises(Exception, match="factory.task/v1"):
+        await executor.execute(_run({"version": "nope"}))  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_abort_unknown_session_still_completes() -> None:
+    executor = AbortExecutor()
+    port_client = _port_client()
+    worker = ExampleWorker()
+    with (
+        patch("actions.abort_executor.ocean") as ocean,
+        patch.object(executor, "worker", return_value=worker),
+        patch.object(executor, "register_entity", new=AsyncMock()),
+    ):
+        ocean.port_client = port_client
+        await executor.execute(_run({"sessionId": "sess_missing"}))  # type: ignore[arg-type]
+    port_client.report_run_completed.assert_awaited()
+
+
+@pytest.mark.asyncio
+async def test_heartbeat_missing_session_completes() -> None:
+    executor = HeartbeatExecutor()
+    port_client = _port_client()
+    worker = ExampleWorker()
+    with (
+        patch("actions.heartbeat_executor.ocean") as ocean,
+        patch.object(executor, "worker", return_value=worker),
+        patch.object(executor, "register_entity", new=AsyncMock()),
+    ):
+        ocean.port_client = port_client
+        await executor.execute(_run({"sessionId": "sess_missing"}))  # type: ignore[arg-type]
+    port_client.report_run_completed.assert_awaited()
+
+
+def test_spec_action_names_match_executors() -> None:
+    spec = json.loads(
+        (Path(__file__).resolve().parents[1] / ".port" / "spec.json").read_text()
+    )
+    names = {action["name"] for action in spec["actions"]}
+    assert names == {
+        StartExecutor.ACTION_NAME,
+        AbortExecutor.ACTION_NAME,
+        HeartbeatExecutor.ACTION_NAME,
+    }
+    assert spec["actionsProcessingEnabled"] is True
+    kinds = {
+        resource["kind"]
+        for feature in spec["features"]
+        for resource in feature["resources"]
+    }
+    assert kinds == {"agent", "session"}
+
+
+def test_port_app_config_maps_system_blueprints() -> None:
+    config = yaml.safe_load(
+        (
+            Path(__file__).resolve().parents[1]
+            / ".port"
+            / "resources"
+            / "port-app-config.yml"
+        ).read_text()
+    )
+    by_kind = {item["kind"]: item for item in config["resources"]}
+    assert by_kind["agent"]["port"]["entity"]["mappings"]["blueprint"] == '"_agent"'
+    assert (
+        by_kind["session"]["port"]["entity"]["mappings"]["blueprint"]
+        == '"_agent_session"'
+    )
+    agent_props = by_kind["agent"]["port"]["entity"]["mappings"]["properties"]
+    session_props = by_kind["session"]["port"]["entity"]["mappings"]["properties"]
+    assert "model" in agent_props
+    assert "instructions" in agent_props
+    assert "url" in agent_props
+    assert "cost_usd" in session_props
+    assert "input_tokens" in session_props
+    assert "output_tokens" in session_props
+
+
+def test_report_url_constant_used_in_fixture() -> None:
+    assert "work-items" in REPORT_URL
