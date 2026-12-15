@@ -216,6 +216,10 @@ class FactoryExecutor:
         if record is not None:
             if response.status_code == 200:
                 record.status = "ended"
+            catalog.apply_vendor_session_pull_requests(
+                record.id,
+                {"artifacts": artifacts},
+            )
             catalog.upsert_session(record)
 
     def _cancelled(self, session_id: str) -> bool:

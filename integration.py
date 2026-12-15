@@ -14,6 +14,7 @@ from port_ocean.core.integrations.base import BaseIntegration
 class ObjectKind(StrEnum):
     AGENT = "agent"
     SESSION = "session"
+    PULL_REQUEST = "pull_request"
 
 
 class AgentResourceConfig(ResourceConfig):
@@ -38,8 +39,21 @@ class SessionResourceConfig(ResourceConfig):
     )
 
 
+class PullRequestResourceConfig(ResourceConfig):
+    kind: Literal["pull_request"] = Field(
+        description="Pull requests opened by agent sessions",
+        title="Pull request",
+    )
+    selector: Selector = Field(
+        title="Pull request selector",
+        description="Selector for pull request resources.",
+    )
+
+
 class FactoryWorkerPortAppConfig(PortAppConfig):
-    resources: list[AgentResourceConfig | SessionResourceConfig] = Field(
+    resources: list[
+        AgentResourceConfig | SessionResourceConfig | PullRequestResourceConfig
+    ] = Field(
         description="Resources for the Ocean factory worker",
         title="Resources",
         default_factory=list,

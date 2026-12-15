@@ -26,6 +26,13 @@ async def on_resync_sessions(kind: str) -> ASYNC_GENERATOR_RESYNC_TYPE:
         yield sessions
 
 
+@ocean.on_resync(ObjectKind.PULL_REQUEST)
+async def on_resync_pull_requests(kind: str) -> ASYNC_GENERATOR_RESYNC_TYPE:
+    pull_requests = catalog.list_pull_requests()
+    if pull_requests:
+        yield pull_requests
+
+
 @ocean.on_start()
 async def on_start() -> None:
     logger.info("Starting Ocean factory worker")

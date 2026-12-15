@@ -42,6 +42,10 @@ async def test_dispatch_returns_before_report(
     assert record.status == "ended"
     assert record.input_tokens == 12
     assert record.cost_usd == 0.0
+    assert record.pull_request_urls == ["https://github.com/example/repo/pull/1"]
+    prs = catalog.list_pull_requests()
+    assert len(prs) == 1
+    assert prs[0]["catalog_id"] == "github:example/repo#1"
 
 
 @pytest.mark.asyncio

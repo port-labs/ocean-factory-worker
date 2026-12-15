@@ -34,7 +34,7 @@ The Ocean org token must **not** be used for factory reports or as the agent’s
 
 1. **Ocean integration** — Self-hosted install with `OCEAN__ACTIONS_PROCESSOR__ENABLED=true`, `OCEAN__INTEGRATION__IDENTIFIER` matching the factory stage `installation_id`, and resync mapping for `_agent` / `_agent_session` (see `.port/resources/port-app-config.yml`).
 
-2. **Factory stage** — `executor: external_worker`, `executor_settings.installation_id`, optional `config` (validated against your overlay `settingsSchema`), and optional `execution_identity` referencing a Port service account.
+2. **Factory stage** — `executor: external_worker`, `executor_settings.installation_id`, optional `config` (validated against your feature schema `settingsSchema`), and optional `execution_identity` referencing a Port service account.
 
 3. **Execution identity service account** — Create in Port with the minimum scopes your agent needs (catalog read, GitHub via Port’s GitHub MCP integration, etc.). Assign it on the stage when you want the agent to act as that principal.
 
@@ -52,10 +52,10 @@ Port cannot complete steps 4–6 for you from the Ocean side alone; they require
 
 | Mechanism | What this repo does |
 | --- | --- |
-| `.port/spec.json` → `factoryExecutor` | **Yes** — declarative overlay bundled with the integration spec (`settingsSchema`, `actions.start` / `actions.abort`, `continueOn`, …). |
-| Runtime upsert on the install | **No** — nothing in `main.py` calls Port to register the overlay when the worker starts. |
+| `.port/spec.json` → `factoryExecutor` | **Yes** — declarative feature schema bundled with the integration spec (`settingsSchema`, `actions.start` / `actions.abort`, `continueOn`, …). |
+| Runtime upsert on the install | **No** — nothing in `main.py` calls Port to register the feature schema when the worker starts. |
 
-When you **do** push the overlay to a live installation (for example a fork that builds `settingsSchema` dynamically), use Port’s upsert endpoint:
+When you **do** push the feature schema to a live installation (for example a fork that builds `settingsSchema` dynamically), use Port’s upsert endpoint:
 
 ```http
 POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier

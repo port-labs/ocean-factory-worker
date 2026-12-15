@@ -83,13 +83,13 @@ Or: `docker build -t ocean-factory-worker . && docker run --env-file .env -p 800
 
 `installation_id` is the Ocean installation id (`OCEAN__INTEGRATION__IDENTIFIER`). Omit it when the org has exactly one factory-capable install. Stage differences go in `config` + instructions, not extra action names.
 
-## Factory executor overlay
+## Factory executor feature schema
 
 The `factoryExecutor` block in `.port/spec.json` declares the Software Factory contract (`settingsSchema`, Ocean action names, `continueOn`, and so on) for the integration **definition** when you publish or install it.
 
-**This cookie-cutter does not** register that overlay at runtime. There is no Port API call in `main.py` or elsewhere; Port uses the spec for typical Ocean installs.
+**This cookie-cutter does not** register that feature schema at runtime. There is no Port API call in `main.py` or elsewhere; Port uses the spec for typical Ocean installs.
 
-If you register or refresh the overlay against a **live** installation yourself (for example when `settingsSchema` is generated at startup), upsert with:
+If you register or refresh the feature schema against a **live** installation yourself (for example when `settingsSchema` is generated at startup), upsert with:
 
 ```http
 POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier
@@ -113,6 +113,11 @@ On resync and after `start` / `create`, the integration upserts:
 
 - `_agent` identifier `external_worker:<id>` — model, instructions (prompt), url
 - `_agent_session` identifier `external_worker:<id>` — provider_status, tokens, cost_usd, relation to the agent
+- `_pull_request` identifier `<provider>:<repository>#<number>` when sessions report PRs (mock worker, polling, or webhooks)
+
+Mapped `_pull_request` properties: `provider`, `repository`, `number`, `url`, `provider_status`, `source_branch`, `target_branch`, `created_at`, plus entity `title` from the vendor `title` field (not a blueprint property). This integration does **not** set the `work_item` relation on `_pull_request`; the factory links PRs to work items from reported URLs.
+
+Sessions link to PRs through `_agent_session.pull_request_urls` (URLs your vendor returns on the session). Populate that list while merging vendor session rows in `factory/examples/polling_live_status.py` or `factory/examples/webhook_live_status.py`; resync then upserts matching `_pull_request` entities.
 
 `provider: external_worker` is not in Port’s built-in `AGENT_PROVIDERS` enum yet; the UI still shows the entities (unknown provider). Do not duplicate the system blueprints in `blueprints.json`.
 

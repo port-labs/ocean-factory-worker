@@ -1,6 +1,6 @@
 {
   "title": "Ocean factory worker",
-  "description": "Cookie-cutter Port Software Factory executor. Syncs Agent and Agent Session onto _agent / _agent_session and runs factory.task/v1 via create / start / abort.",
+  "description": "Cookie-cutter Port Software Factory executor. Syncs agents, sessions, and pull requests onto _agent / _agent_session / _pull_request and runs factory.task/v1 via create / start / abort.",
   "icon": "AI",
   "docs": "https://docs.port.io",
   "recommendedInstallationMethod": "K8s",
@@ -16,6 +16,9 @@
         },
         {
           "kind": "session"
+        },
+        {
+          "kind": "pull_request"
         }
       ]
     }

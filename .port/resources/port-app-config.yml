@@ -35,6 +35,27 @@ resources:
             input_tokens: '.usage.input_tokens // .input_tokens'
             output_tokens: '.usage.output_tokens // .output_tokens'
             cost_usd: '.usage.cost_usd // .cost_usd'
-            pull_request_urls: '[.artifacts.pr_url] | map(select(. != null))'
+            pull_request_urls: >-
+              if ((.pull_request_urls // []) | length) > 0 then .pull_request_urls
+              elif .artifacts.pr_url then [.artifacts.pr_url]
+              else [] end
           relations:
             agent: '"external_worker:" + .agent_id'
+  - kind: pull_request
+    selector:
+      query: 'true'
+    port:
+      entity:
+        mappings:
+          identifier: .catalog_id
+          title: '.title // ("PR #" + (.number | tostring))'
+          blueprint: '"_pull_request"'
+          properties:
+            provider: .provider
+            repository: .repository
+            number: .number
+            url: .url
+            provider_status: .provider_status
+            source_branch: .source_branch
+            target_branch: .target_branch
+            created_at: .created_at

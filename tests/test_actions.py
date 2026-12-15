@@ -132,7 +132,7 @@ def test_spec_action_names_match_executors() -> None:
         for feature in spec["features"]
         for resource in feature["resources"]
     }
-    assert kinds == {"agent", "session"}
+    assert kinds == {"agent", "session", "pull_request"}
 
 
 def test_port_app_config_maps_system_blueprints() -> None:
@@ -158,6 +158,22 @@ def test_port_app_config_maps_system_blueprints() -> None:
     assert "cost_usd" in session_props
     assert "input_tokens" in session_props
     assert "output_tokens" in session_props
+    pr = by_kind["pull_request"]["port"]["entity"]["mappings"]
+    assert pr["blueprint"] == '"_pull_request"'
+    assert pr["identifier"] == ".catalog_id"
+    pr_props = pr["properties"]
+    for field in (
+        "provider",
+        "repository",
+        "number",
+        "url",
+        "provider_status",
+        "source_branch",
+        "target_branch",
+        "created_at",
+    ):
+        assert field in pr_props
+    assert "relations" not in pr
 
 
 def test_report_url_constant_used_in_fixture() -> None:

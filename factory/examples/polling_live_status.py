@@ -24,6 +24,11 @@ async def fetch_sessions_from_vendor() -> list[dict[str, Any]]:
     return catalog.list_sessions()
 
 
+async def fetch_pull_requests_from_vendor() -> list[dict[str, Any]]:
+    """Pull requests discovered from vendor session payloads (see ``merge_session_status``)."""
+    return catalog.list_pull_requests()
+
+
 def merge_session_status(record: SessionRecord, vendor_row: dict[str, Any]) -> None:
     """Map vendor fields onto the catalog shape your port-app-config expects."""
     status = vendor_row.get("status") or vendor_row.get("provider_status")
@@ -34,6 +39,7 @@ def merge_session_status(record: SessionRecord, vendor_row: dict[str, Any]) -> N
         record.input_tokens = int(usage.get("input_tokens") or record.input_tokens)
         record.output_tokens = int(usage.get("output_tokens") or record.output_tokens)
         record.cost_usd = float(usage.get("cost_usd") or record.cost_usd)
+    catalog.apply_vendor_session_pull_requests(record.id, vendor_row)
     catalog.upsert_session(record)
 
 
@@ -48,9 +54,16 @@ def merge_agent_status(record: AgentRecord, vendor_row: dict[str, Any]) -> None:
 
 
 async def refresh_catalog_from_vendor() -> (
-    tuple[list[dict[str, Any]], list[dict[str, Any]]]
+    tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]
 ):
     """Called from ``@ocean.on_resync`` handlers to push fresh rows into Port."""
     agents = await fetch_agents_from_vendor()
     sessions = await fetch_sessions_from_vendor()
-    return agents, sessions
+    for vendor_row in sessions:
+        session_id = vendor_row.get("id")
+        if isinstance(session_id, str):
+            record = catalog.get_session(session_id)
+            if record is not None:
+                merge_session_status(record, vendor_row)
+    pull_requests = await fetch_pull_requests_from_vendor()
+    return agents, sessions, pull_requests

@@ -48,6 +48,7 @@ class ExampleSessionWebhookProcessor(AbstractWebhookProcessor):
                         status = raw.get("status")
                         if isinstance(status, str):
                             record.status = status
+                        catalog.apply_vendor_session_pull_requests(session_id, raw)
                         catalog.upsert_session(record)
             elif kind == ObjectKind.AGENT:
                 agent_id = raw.get("id")
@@ -65,6 +66,22 @@ class ExampleSessionWebhookProcessor(AbstractWebhookProcessor):
         async with event_context(EventType.HTTP_REQUEST, trigger_type="machine"):
             if isinstance(kind, str) and updated:
                 await ocean.register_raw(kind, updated)
+                if kind == ObjectKind.SESSION and isinstance(raw, dict):
+                    session_id = raw.get("id")
+                    session_record = (
+                        catalog.get_session(session_id)
+                        if isinstance(session_id, str)
+                        else None
+                    )
+                    if session_record is not None:
+                        pr_urls = set(session_record.pull_request_urls)
+                        pr_rows = [
+                            row
+                            for row in catalog.list_pull_requests()
+                            if row.get("url") in pr_urls
+                        ]
+                        if pr_rows:
+                            await ocean.register_raw(ObjectKind.PULL_REQUEST, pr_rows)
 
         return WebhookEventRawResults(
             updated_raw_results=updated,

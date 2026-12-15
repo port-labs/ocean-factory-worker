@@ -62,7 +62,7 @@ HTTP: 200 accepted (`open: false` → stop); 422 checkpoints failed → fix arti
 
 ## Catalog
 
-Resync kinds `agent` and `session`. Mapping writes `_agent` / `_agent_session` with identifier `external_worker:<id>`, plus model, instructions (prompt), url, tokens, cost. Do not ship copies of the system blueprints in `blueprints.json`.
+Resync kinds `agent`, `session`, and `pull_request`. Mapping writes `_agent` / `_agent_session` with identifier `external_worker:<id>`, plus model, instructions (prompt), url, tokens, cost. PRs map to `_pull_request` (`<provider>:<repo>#<number>`); link sessions via `pull_request_urls`, not `work_item` on the PR entity. Do not ship copies of the system blueprints in `blueprints.json`.
 
 Swap `factory/catalog.py` for your vendor list APIs in `main.py` resync handlers. See `factory/examples/` for polling vs webhook live status.
 
