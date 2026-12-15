@@ -20,10 +20,10 @@ make test
 | Path | Role |
 |------|------|
 | `factory/worker.py` | Customer file: implement `start()` (and optionally `run()`) |
-| `factory/executor.py` | Dispatch-and-return, heartbeat, abort |
+| `factory/executor.py` | Dispatch-and-return, internal progress reports, abort |
 | `factory/client.py` | Customer report subset + JWT |
 | `actions/` | Ocean `AbstractExecutor`s, same shape as Devin / Claude |
-| `.port/spec.json` | Kinds + `start` / `heartbeat` / `abort` |
+| `.port/spec.json` | Kinds + `create` / `start` / `abort` + `factoryExecutor` overlay |
 | `.port/resources/port-app-config.yml` | Map onto `_agent` / `_agent_session` |
 
 Do not add a second finish path. The Ocean action return is `{dispatched, session}`;

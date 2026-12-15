@@ -1,6 +1,6 @@
 {
   "title": "Ocean factory worker",
-  "description": "Cookie-cutter Port Software Factory executor. Syncs Agent and Agent Session onto _agent / _agent_session and runs factory.task/v1 via start / abort / heartbeat.",
+  "description": "Cookie-cutter Port Software Factory executor. Syncs Agent and Agent Session onto _agent / _agent_session and runs factory.task/v1 via create / start / abort.",
   "icon": "AI",
   "docs": "https://docs.port.io",
   "recommendedInstallationMethod": "K8s",
@@ -42,14 +42,90 @@
       "sensitive": false,
       "default": 0.5,
       "description": "How long the cookie-cutter mock agent waits before reporting success. Replace the mock in factory/worker.py for a real agent."
+    },
+    {
+      "name": "agentGoldenPathIdentifier",
+      "type": "string",
+      "required": false,
+      "sensitive": false,
+      "description": "Optional Port self-service action identifier invoked by the create action. The action run output must include agentId."
+    },
+    {
+      "name": "webhookSigningSecret",
+      "type": "string",
+      "required": false,
+      "sensitive": true,
+      "description": "Optional shared secret for vendor webhooks when using live-events (see factory/examples/webhook_live_status.py)."
     }
   ],
   "actionsProcessingEnabled": true,
+  "factoryExecutor": {
+    "enabled": true,
+    "contract": "v1",
+    "title": "Ocean factory worker",
+    "icon": "AI",
+    "actions": {
+      "start": "start",
+      "abort": "abort"
+    },
+    "continueOn": ["failed", "needs_info"],
+    "settingsSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "title": "Model",
+          "default": "fast"
+        },
+        "playbook": {
+          "type": "string",
+          "title": "Playbook"
+        }
+      }
+    }
+  },
   "actions": [
+    {
+      "name": "create",
+      "icon": "AI",
+      "description": "Create a factory agent via your Port golden-path self-service action (same role as Claude create_agent). Upserts _agent when the agent kind is mapped.",
+      "allowedExecutionIdentities": ["actor", "service_account"],
+      "inputs": [
+        {
+          "name": "name",
+          "title": "Name",
+          "type": "string",
+          "description": "Human-readable agent name.",
+          "required": true
+        },
+        {
+          "name": "model",
+          "title": "Model",
+          "type": "string",
+          "description": "Model identifier for this agent.",
+          "required": true
+        },
+        {
+          "name": "instructions",
+          "title": "Instructions",
+          "type": "string",
+          "description": "System prompt / default instructions for the agent.",
+          "required": false
+        },
+        {
+          "name": "config",
+          "title": "Additional configuration",
+          "type": "jqObject",
+          "description": "Opaque fields passed to the golden-path action and your provisioner.",
+          "required": false
+        }
+      ]
+    },
     {
       "name": "start",
       "icon": "AI",
-      "description": "Create or continue a factory session from a factory.task/v1 envelope (Devin create_session / Claude trigger_agent). The Ocean run returns {dispatched, session} immediately. Finish the factory try only via POST /v1/factory/work-items/:id/report using task.report.token.",
+      "description": "Create or continue a factory session from a factory.task/v1 envelope (Devin create_session / Claude trigger_agent). The Ocean run returns {dispatched, sessionId, url} immediately. Finish the factory try only via POST /v1/factory/work-items/:id/report using task.report.token.",
       "allowedExecutionIdentities": ["actor", "service_account"],
       "inputs": [
         {
@@ -57,27 +133,6 @@
           "title": "Factory task",
           "type": "jqObject",
           "description": "factory.task/v1 envelope. The ocean_worker outlet may also pass the envelope as the root execution properties; both are accepted.",
-          "required": false
-        }
-      ]
-    },
-    {
-      "name": "heartbeat",
-      "icon": "AI",
-      "description": "Send a progress report for a live factory session. Doubles as liveness. When the report response has open: false, the worker stops.",
-      "inputs": [
-        {
-          "name": "sessionId",
-          "title": "Session ID",
-          "type": "string",
-          "description": "The factory session id returned by start.",
-          "required": true
-        },
-        {
-          "name": "progress",
-          "title": "Progress",
-          "type": "string",
-          "description": "Optional human-visible status line posted as the factory report progress field.",
           "required": false
         }
       ]

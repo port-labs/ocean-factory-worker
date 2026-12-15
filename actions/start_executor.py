@@ -28,7 +28,7 @@ class StartInputs(AbstractActionInput):
 class StartExecutor(AbstractFactoryExecutor):
     """Ocean analog of Devin ``create_session`` / Claude ``trigger_agent``.
 
-    Opens or continues a session, returns ``{dispatched, session}`` immediately,
+    Opens or continues a session, returns ``{dispatched, sessionId, url}`` immediately,
     and finishes the factory try only via ``POST .../report``.
     """
 
@@ -65,7 +65,8 @@ class StartExecutor(AbstractFactoryExecutor):
 
         extra_output = {
             "dispatched": True,
-            "session": session.model_dump(),
+            "sessionId": session.id,
+            "url": session.url,
         }
         await ocean.port_client.update_run_started(
             run,
@@ -83,8 +84,7 @@ class StartExecutor(AbstractFactoryExecutor):
             await self.register_entity(ObjectKind.SESSION, record.raw(), run)
 
         if isinstance(run, WorkflowNodeRun):
-            run.output["dispatched"] = True
-            run.output["session"] = extra_output["session"]
+            run.output.update(extra_output)
 
         await ocean.port_client.report_run_completed(
             run,
