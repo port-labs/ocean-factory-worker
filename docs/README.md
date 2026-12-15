@@ -17,18 +17,17 @@ sequenceDiagram
   Ocean->>Agent: start session (you implement)
   Note over Agent: Agent receives MCP URL + bearer<br/>scoped to execution identity
   Agent->>MCP: tool calls as the actor / service account
-  Agent->>Port: POST .../report (per-try JWT only)
+  Agent->>Port: POST .../report (Ocean install API credentials)
 ```
 
 Three separate credentials:
 
 | Credential | Used for | Who configures it |
 | --- | --- | --- |
-| Ocean install (`OCEAN__PORT__CLIENT_ID` / `SECRET`) | Claim action runs, upsert `_agent` / `_agent_session` | You, in the cluster / `.env` |
-| **Execution identity** (optional service account on the stage) | Mint a short-lived Port API token for the **agent** to call Port MCP / GitHub MCP | You, on the factory stage `executor_settings.execution_identity` |
-| **Report JWT** on `task.report.token` | `POST /v1/factory/work-items/:id/report` for this try only | Port factory (planned in Port P5); cookie-cutter tests use a mock token |
+| Ocean install (`OCEAN__PORT__CLIENT_ID` / `SECRET`) | Claim action runs, upsert catalog entities, and `POST /v1/factory/work-items/:id/report` from `task.reporting.url` | You, in the cluster / `.env` |
+| **Execution identity** (optional service account on the stage) | Mint a short-lived Port API token for the **agent** to call Port MCP / GitHub MCP (not for factory reports in this worker) | You, on the factory stage `executor_settings.execution_identity` |
 
-The Ocean org token must **not** be used for factory reports or as the agent’s MCP bearer. Devin and Claude managed-agents inject `MCP_PORT_TOKEN` from the workflow node’s execution identity; custom `external_worker` installs should follow the same pattern when you add MCP to your agent.
+Use the Ocean install credentials for factory reports inside this integration. Do not use that same org token as the agent’s MCP bearer when you configure execution identity for MCP. Devin and Claude managed-agents inject `MCP_PORT_TOKEN` from the workflow node’s execution identity; custom `external_worker` installs should follow the same pattern when you add MCP to your agent.
 
 ### What you must configure
 
@@ -66,8 +65,6 @@ POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:id
 - Body — the `factoryExecutor` JSON (same fields as in `.port/spec.json`).
 
 Do **not** use `PUT` on that path. **POST** replaces the old PUT behavior and **upserts**, so registering again when the schema already exists does not fail.
-
-Authenticate with the same Port credentials as the Ocean install (`OCEAN__PORT__CLIENT_ID` / `SECRET`), not the factory per-try report JWT.
 
 ### Related material
 

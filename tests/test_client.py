@@ -15,7 +15,7 @@ from factory.client import (
     report_work_item,
 )
 from factory.task import Session, Task
-from tests.conftest import REPORT_URL
+from tests.conftest import PORT_API_AUTH_HEADER, REPORT_URL
 
 
 def test_customer_body_drops_forbidden_fields(task: Task) -> None:
@@ -68,7 +68,7 @@ async def test_report_200_open_false(httpx_mock: HTTPXMock, task: Task) -> None:
     assert response.status_code == 200
     assert response.open is False
     request = httpx_mock.get_requests()[0]
-    assert request.headers["Authorization"] == "Bearer try-jwt"
+    assert request.headers["Authorization"] == PORT_API_AUTH_HEADER
 
 
 @pytest.mark.asyncio
@@ -140,4 +140,4 @@ async def test_report_uses_injected_client(task: Task) -> None:
     async with httpx.AsyncClient(transport=transport) as client:
         response = await report_work_item(task, client=client, progress="hi")
     assert response.ignored is True
-    assert captured["auth"] == "Bearer try-jwt"
+    assert captured["auth"] == PORT_API_AUTH_HEADER

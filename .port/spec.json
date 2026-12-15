@@ -128,7 +128,7 @@
     {
       "name": "start",
       "icon": "AI",
-      "description": "Create or continue a factory session from a factory.task/v1 envelope (Devin create_session / Claude trigger_agent). The Ocean run returns {dispatched, sessionId, url} immediately. Finish the factory try only via POST /v1/factory/work-items/:id/report using task.report.token.",
+      "description": "Create or continue a factory session from a factory.task/v1 envelope (Devin create_session / Claude trigger_agent). The Ocean run returns {dispatched, sessionId, url} immediately. Finish the factory try only via POST /v1/factory/work-items/:id/report using the integration Port API credentials and task.report.url.",
       "allowedExecutionIdentities": ["actor", "service_account"],
       "inputs": [
         {

@@ -46,7 +46,6 @@ Outcome = Literal[
     "error",
 ]
 
-_DEFAULT_TIMEOUT = httpx.Timeout(30.0)
 _MAX_409_RETRIES = 5
 _409_BACKOFF_SECONDS = (0.5, 1.0, 2.0, 4.0, 8.0)
 
@@ -146,6 +145,15 @@ def _parse_response(status_code: int, payload: Any) -> ReportResponse:
     )
 
 
+async def _port_report_headers() -> dict[str, str]:
+    from port_ocean.context.ocean import ocean
+
+    headers = dict(await ocean.port_client.auth.headers())
+    headers.setdefault("Content-Type", "application/json")
+    headers.setdefault("Accept", "application/json")
+    return headers
+
+
 async def report_work_item(
     task: Task,
     *,
@@ -160,7 +168,7 @@ async def report_work_item(
     usage: dict[str, Any] | None = None,
     session: Session | dict[str, Any] | None = None,
 ) -> ReportResponse:
-    """POST the customer report subset using the per-try JWT on ``task.reporting``."""
+    """POST the customer report subset using the Ocean install's Port API credentials."""
     body = customer_report_body(
         task,
         outcome=outcome,
@@ -173,17 +181,18 @@ async def report_work_item(
         usage=usage,
         session=session,
     )
-    headers = {
-        "Authorization": f"Bearer {task.reporting.token}",
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-    }
+    headers = await _port_report_headers()
     owns_client = client is None
-    http = client or httpx.AsyncClient(timeout=_DEFAULT_TIMEOUT)
+    if client is not None:
+        http = client
+    else:
+        from port_ocean.context.ocean import ocean
+
+        http = ocean.port_client.client
     try:
         return await _post_with_409_retry(http, task.reporting.url, headers, body)
     finally:
-        if owns_client:
+        if owns_client and client is not None:
             await http.aclose()
 
 

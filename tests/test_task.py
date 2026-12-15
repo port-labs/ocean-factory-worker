@@ -11,7 +11,7 @@ def test_parse_root_envelope() -> None:
     assert task.version == FACTORY_TASK_VERSION
     assert task.stage_run == "str_abc123"
     assert task.work_item.identifier == "PORT-1234-fix-login"
-    assert task.reporting.token == "try-jwt"
+    assert task.reporting.url.endswith("/report")
     assert task.stage.config["model"] == "fast"
     assert task.continue_session_id is None
 

@@ -38,7 +38,7 @@ Read `task.prompt` and/or `task.inputs` / `task.expected_output`. Branch on `tas
 
 Continue: `task.session.continue` JSON / `task.continue_session_id` in Python.
 
-The envelope field `report` is `task.reporting` in Python (`url`, `token`, `heartbeat_seconds`). `await task.report(...)` is the HTTP call.
+The envelope field `report` is `task.reporting` in Python (`url`, `heartbeat_seconds`). `await task.report(...)` POSTs to `url` with the Ocean install’s Port API credentials.
 
 ## Report (customer subset only)
 

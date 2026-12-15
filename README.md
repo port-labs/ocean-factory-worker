@@ -4,7 +4,7 @@ Cookie-cutter [Port Ocean](https://github.com/port-labs/ocean) integration that 
 
 - Kinds `agent` / `session` mapped onto system blueprints `_agent` / `_agent_session` (cost, tokens, model, prompt, session url).
 - Actions `create` (provision an agent), `start` (create or continue a session), `abort` (cancel).
-- Ocean `start` return is **dispatch-and-return** `{ dispatched, sessionId, url }`. Liveness uses worker-internal `report(progress=…)`; Port does not invoke a heartbeat action. The factory try finishes only via `POST /v1/factory/work-items/:id/report` with the per-try JWT on `factory.task/v1`.
+- Ocean `start` return is **dispatch-and-return** `{ dispatched, sessionId, url }`. Liveness uses worker-internal `report(progress=…)`; Port does not invoke a heartbeat action. The factory try finishes only via `POST /v1/factory/work-items/:id/report` using the integration’s Port API credentials (same client id/secret as the rest of the Ocean install).
 
 Repo name `placeholder-name` is temporary.
 

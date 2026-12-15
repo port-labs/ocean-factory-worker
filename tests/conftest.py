@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
 
 from factory.task import Task, parse_factory_task
 from factory.worker import reset_worker
 
 REPORT_URL = "https://api.getport.io/v1/factory/work-items/PORT-1234-fix-login/report"
+PORT_API_AUTH_HEADER = "Bearer port-api-token"
 
 
 def sample_envelope(**overrides: Any) -> dict[str, Any]:
@@ -37,7 +40,6 @@ def sample_envelope(**overrides: Any) -> dict[str, Any]:
         "feedback": {},
         "report": {
             "url": REPORT_URL,
-            "token": "try-jwt",
             "heartbeat_seconds": 300,
         },
         "prompt": "Fix the SSO login loop and open a PR.",
@@ -51,6 +53,18 @@ def _reset_runtime() -> None:
     reset_worker()
     yield
     reset_worker()
+
+
+@pytest.fixture(autouse=True)
+def _port_api_auth_for_reports(monkeypatch: pytest.MonkeyPatch) -> None:
+    port_client = MagicMock()
+    port_client.client = httpx.AsyncClient()
+    port_client.auth.headers = AsyncMock(
+        return_value={"Authorization": PORT_API_AUTH_HEADER}
+    )
+    ocean = MagicMock()
+    ocean.port_client = port_client
+    monkeypatch.setattr("port_ocean.context.ocean.ocean", ocean)
 
 
 @pytest.fixture

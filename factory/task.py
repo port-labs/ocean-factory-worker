@@ -48,7 +48,6 @@ class ReportSpec(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     url: str
-    token: str
     heartbeat_seconds: int = 300
 
 
