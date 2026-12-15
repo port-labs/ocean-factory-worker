@@ -83,6 +83,20 @@ Or: `docker build -t ocean-factory-worker . && docker run --env-file .env -p 800
 
 `installation_id` is the Ocean installation id (`OCEAN__INTEGRATION__IDENTIFIER`). Omit it when the org has exactly one factory-capable install. Stage differences go in `config` + instructions, not extra action names.
 
+## Factory executor overlay
+
+The `factoryExecutor` block in `.port/spec.json` declares the Software Factory contract (`settingsSchema`, Ocean action names, `continueOn`, and so on) for the integration **definition** when you publish or install it.
+
+**This cookie-cutter does not** register that overlay at runtime. There is no Port API call in `main.py` or elsewhere; Port uses the spec for typical Ocean installs.
+
+If you register or refresh the overlay against a **live** installation yourself (for example when `settingsSchema` is generated at startup), upsert with:
+
+```http
+POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier
+```
+
+Use the Ocean installation id for `:integration_id` and a stable slug for `:identifier` (for example `ocean-factory-worker`, matching `defaultInstallationId` when that fits). Send the same JSON shape as the `factoryExecutor` object in `.port/spec.json`. Prefer **POST** over the legacy **PUT** on that path: POST upserts, so re-running against an existing schema does not error.
+
 ## Actions
 
 | Action | Behavior |

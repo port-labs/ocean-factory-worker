@@ -73,3 +73,5 @@ Swap `factory/catalog.py` for your vendor list APIs in `main.py` resync handlers
 3. `OCEAN__ACTIONS_PROCESSOR__ENABLED=true`.
 4. Factory stage: `executor: external_worker`, `executor_settings: { "installation_id": "<installation id>", "config": { "model": "fast" } }`.
 5. MCP: read `docs/README.md` — execution identity and MCP are customer-configured.
+
+`factoryExecutor` lives in `.port/spec.json` only; this repo does not call `POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier` on startup. If you add runtime registration, use that **POST** (upsert), not **PUT** — see `docs/README.md`.

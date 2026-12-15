@@ -48,8 +48,29 @@ The Ocean org token must **not** be used for factory reports or as the agent’s
 
 Port cannot complete steps 4–6 for you from the Ocean side alone; they require org-level MCP and GitHub setup plus explicit injection into the agent process.
 
+### Factory executor feature schema
+
+| Mechanism | What this repo does |
+| --- | --- |
+| `.port/spec.json` → `factoryExecutor` | **Yes** — declarative overlay bundled with the integration spec (`settingsSchema`, `actions.start` / `actions.abort`, `continueOn`, …). |
+| Runtime upsert on the install | **No** — nothing in `main.py` calls Port to register the overlay when the worker starts. |
+
+When you **do** push the overlay to a live installation (for example a fork that builds `settingsSchema` dynamically), use Port’s upsert endpoint:
+
+```http
+POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier
+```
+
+- `:integration_id` — the Ocean installation id (`OCEAN__INTEGRATION__IDENTIFIER`).
+- `:identifier` — a stable executor slug you choose (often the integration’s `defaultInstallationId`).
+- Body — the `factoryExecutor` JSON (same fields as in `.port/spec.json`).
+
+Do **not** use `PUT` on that path. **POST** replaces the old PUT behavior and **upserts**, so registering again when the schema already exists does not fail.
+
+Authenticate with the same Port credentials as the Ocean install (`OCEAN__PORT__CLIENT_ID` / `SECRET`), not the factory per-try report JWT.
+
 ### Related material
 
-- Port proposal: [custom factory executors](https://github.com/port-labs/Port/pull/25529) (`docs/proposals/custom-factory-executors.md`)
+- Port proposal: [custom factory executors](https://github.com/port-labs/Port/pull/25529)
 - Live status: `factory/examples/polling_live_status.py` (default) and `factory/examples/webhook_live_status.py` (optional)
 - Cookie-cutter skill: `.cursor/skills/factory-worker/SKILL.md`
