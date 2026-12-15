@@ -7,11 +7,11 @@ resources:
     port:
       entity:
         mappings:
-          identifier: '"ocean_worker:" + .id'
+          identifier: '"external_worker:" + .id'
           title: '.name // .id'
           blueprint: '"_agent"'
           properties:
-            provider: '"ocean_worker"'
+            provider: '"external_worker"'
             external_id: .id
             description: .name
             provider_status: '.provider_status // "active"'
@@ -24,11 +24,11 @@ resources:
     port:
       entity:
         mappings:
-          identifier: '"ocean_worker:" + .id'
+          identifier: '"external_worker:" + .id'
           title: '.title // .id'
           blueprint: '"_agent_session"'
           properties:
-            provider: '"ocean_worker"'
+            provider: '"external_worker"'
             external_id: .id
             provider_status: '.provider_status // .status'
             started_at: '.started_at // .created_at'
@@ -37,4 +37,4 @@ resources:
             cost_usd: '.usage.cost_usd // .cost_usd'
             pull_request_urls: '[.artifacts.pr_url] | map(select(. != null))'
           relations:
-            agent: '"ocean_worker:" + .agent_id'
+            agent: '"external_worker:" + .agent_id'

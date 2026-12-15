@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-PROVIDER = "ocean_worker"
+PROVIDER = "external_worker"
 DEFAULT_AGENT_ID = "example-worker"
 
 

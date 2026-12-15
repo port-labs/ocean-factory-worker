@@ -112,10 +112,10 @@ async def test_checkpoint_failed_retries_once(httpx_mock: HTTPXMock) -> None:
 
 
 def test_catalog_identifier() -> None:
-    assert catalog_identifier("example-worker") == "ocean_worker:example-worker"
+    assert catalog_identifier("example-worker") == "external_worker:example-worker"
     assert (
-        catalog_identifier("ocean_worker:example-worker")
-        == "ocean_worker:example-worker"
+        catalog_identifier("external_worker:example-worker")
+        == "external_worker:example-worker"
     )
 
 

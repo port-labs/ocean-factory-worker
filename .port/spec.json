@@ -132,7 +132,7 @@
           "name": "task",
           "title": "Factory task",
           "type": "jqObject",
-          "description": "factory.task/v1 envelope. The ocean_worker outlet may also pass the envelope as the root execution properties; both are accepted.",
+          "description": "factory.task/v1 envelope. The external_worker outlet may also pass the envelope as the root execution properties; both are accepted.",
           "required": false
         }
       ]

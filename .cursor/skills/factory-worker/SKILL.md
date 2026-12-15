@@ -62,7 +62,7 @@ HTTP: 200 accepted (`open: false` → stop); 422 checkpoints failed → fix arti
 
 ## Catalog
 
-Resync kinds `agent` and `session`. Mapping writes `_agent` / `_agent_session` with identifier `ocean_worker:<id>`, plus model, instructions (prompt), url, tokens, cost. Do not ship copies of the system blueprints in `blueprints.json`.
+Resync kinds `agent` and `session`. Mapping writes `_agent` / `_agent_session` with identifier `external_worker:<id>`, plus model, instructions (prompt), url, tokens, cost. Do not ship copies of the system blueprints in `blueprints.json`.
 
 Swap `factory/catalog.py` for your vendor list APIs in `main.py` resync handlers. See `factory/examples/` for polling vs webhook live status.
 
@@ -71,5 +71,5 @@ Swap `factory/catalog.py` for your vendor list APIs in `main.py` resync handlers
 1. `OCEAN__PORT__CLIENT_ID` / `OCEAN__PORT__CLIENT_SECRET` (nested form, not `OCEAN_PORT_*`).
 2. `OCEAN__INTEGRATION__IDENTIFIER` = the installation id.
 3. `OCEAN__ACTIONS_PROCESSOR__ENABLED=true`.
-4. Factory stage: `executor: ocean_worker`, `executor_settings: { "installation_id": "<installation id>", "config": { "model": "fast" } }`.
+4. Factory stage: `executor: external_worker`, `executor_settings: { "installation_id": "<installation id>", "config": { "model": "fast" } }`.
 5. MCP: read `docs/README.md` — execution identity and MCP are customer-configured.

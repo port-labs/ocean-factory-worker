@@ -9,7 +9,7 @@ Port connects your agent to **Port MCP** and **GitHub MCP** (or other MCP server
 ```mermaid
 sequenceDiagram
   participant Port as Port factory
-  participant Ocean as Ocean worker
+  participant Ocean as Ocean integration (external worker)
   participant Agent as Your agent runtime
   participant MCP as Port MCP / GitHub MCP
 
@@ -28,13 +28,13 @@ Three separate credentials:
 | **Execution identity** (optional service account on the stage) | Mint a short-lived Port API token for the **agent** to call Port MCP / GitHub MCP | You, on the factory stage `executor_settings.execution_identity` |
 | **Report JWT** on `task.report.token` | `POST /v1/factory/work-items/:id/report` for this try only | Port factory (planned in Port P5); cookie-cutter tests use a mock token |
 
-The Ocean org token must **not** be used for factory reports or as the agent’s MCP bearer. Devin and Claude managed-agents inject `MCP_PORT_TOKEN` from the workflow node’s execution identity; custom `ocean_worker` installs should follow the same pattern when you add MCP to your agent.
+The Ocean org token must **not** be used for factory reports or as the agent’s MCP bearer. Devin and Claude managed-agents inject `MCP_PORT_TOKEN` from the workflow node’s execution identity; custom `external_worker` installs should follow the same pattern when you add MCP to your agent.
 
 ### What you must configure
 
 1. **Ocean integration** — Self-hosted install with `OCEAN__ACTIONS_PROCESSOR__ENABLED=true`, `OCEAN__INTEGRATION__IDENTIFIER` matching the factory stage `installation_id`, and resync mapping for `_agent` / `_agent_session` (see `.port/resources/port-app-config.yml`).
 
-2. **Factory stage** — `executor: ocean_worker`, `executor_settings.installation_id`, optional `config` (validated against your overlay `settingsSchema`), and optional `execution_identity` referencing a Port service account.
+2. **Factory stage** — `executor: external_worker`, `executor_settings.installation_id`, optional `config` (validated against your overlay `settingsSchema`), and optional `execution_identity` referencing a Port service account.
 
 3. **Execution identity service account** — Create in Port with the minimum scopes your agent needs (catalog read, GitHub via Port’s GitHub MCP integration, etc.). Assign it on the stage when you want the agent to act as that principal.
 

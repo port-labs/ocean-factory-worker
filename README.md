@@ -62,7 +62,7 @@ Or: `docker build -t ocean-factory-worker . && docker run --env-file .env -p 800
 ```json
 {
   "identifier": "fix",
-  "executor": "ocean_worker",
+  "executor": "external_worker",
   "executor_settings": {
     "installation_id": "acme-agents",
     "config": { "model": "fast", "playbook": "default" }
@@ -88,7 +88,7 @@ Or: `docker build -t ocean-factory-worker . && docker run --env-file .env -p 800
 | Action | Behavior |
 |--------|----------|
 | `create` | Provision a factory agent (Port golden-path self-service action when `agentGoldenPathIdentifier` is set). Upserts `_agent`. Same shape as Claude `create_agent`. |
-| `start` | Parse `factory.task/v1`, open or continue a session (`session.continue`), return `{dispatched, sessionId, url}` immediately, run the agent off the Ocean worker. |
+| `start` | Parse `factory.task/v1`, open or continue a session (`session.continue`), return `{dispatched, sessionId, url}` immediately, run the agent off this Ocean integration. |
 | `abort` | Cancel the live session (Devin `terminate_session` / Claude `cancel_session`). |
 
 Continue is **not** a separate send action: a new `start` with `session.continue` is the follow-up, matching factory `needs_info` / failed retries.
@@ -97,10 +97,10 @@ Continue is **not** a separate send action: a new `start` with `session.continue
 
 On resync and after `start` / `create`, the integration upserts:
 
-- `_agent` identifier `ocean_worker:<id>` — model, instructions (prompt), url
-- `_agent_session` identifier `ocean_worker:<id>` — provider_status, tokens, cost_usd, relation to the agent
+- `_agent` identifier `external_worker:<id>` — model, instructions (prompt), url
+- `_agent_session` identifier `external_worker:<id>` — provider_status, tokens, cost_usd, relation to the agent
 
-`provider: ocean_worker` is not in Port’s built-in `AGENT_PROVIDERS` enum yet; the UI still shows the entities (unknown provider). Do not duplicate the system blueprints in `blueprints.json`.
+`provider: external_worker` is not in Port’s built-in `AGENT_PROVIDERS` enum yet; the UI still shows the entities (unknown provider). Do not duplicate the system blueprints in `blueprints.json`.
 
 Live status: default **polling** resync (`factory/examples/polling_live_status.py`); optional **webhooks** (`factory/examples/webhook_live_status.py`).
 
