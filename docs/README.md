@@ -13,7 +13,7 @@ sequenceDiagram
   participant Agent as Your agent runtime
   participant MCP as Port MCP / GitHub MCP
 
-  Port->>Ocean: start (factory.task/v1 + execution_identity)
+  Port->>Ocean: start (factory task envelope + execution_identity)
   Ocean->>Agent: start session (you implement)
   Note over Agent: Agent receives MCP URL + bearer<br/>scoped to execution identity
   Agent->>MCP: tool calls as the actor / service account
@@ -49,22 +49,13 @@ Port cannot complete steps 4–6 for you from the Ocean side alone; they require
 
 ### Factory executor feature schema
 
-| Mechanism | What this repo does |
-| --- | --- |
-| `.port/spec.json` → `factoryExecutor` | **Yes** — declarative feature schema bundled with the integration spec (`settingsSchema`, `actions.start` / `actions.abort`, `continueOn`, …). |
-| Runtime upsert on the install | **No** — nothing in `main.py` calls Port to register the feature schema when the worker starts. |
-
-When you **do** push the feature schema to a live installation (for example a fork that builds `settingsSchema` dynamically), use Port’s upsert endpoint:
+On `on_start`, the integration upserts stage validation schema to Port:
 
 ```http
-POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier
+POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/ocean-factory-worker
 ```
 
-- `:integration_id` — the Ocean installation id (`OCEAN__INTEGRATION__IDENTIFIER`).
-- `:identifier` — a stable executor slug you choose (often the integration’s `defaultInstallationId`).
-- Body — the `factoryExecutor` JSON (same fields as in `.port/spec.json`).
-
-Do **not** use `PUT` on that path. **POST** replaces the old PUT behavior and **upserts**, so registering again when the schema already exists does not fail.
+Body: `{"settingsSchema": …}` defined in `factory/runtime_feature_schema.py`. Uses the same Port API auth as other calls from this install (`OCEAN__PORT__CLIENT_ID` / `SECRET`). **POST** upserts; do not use **PUT**.
 
 ### Related material
 

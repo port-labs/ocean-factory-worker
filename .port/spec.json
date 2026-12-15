@@ -62,32 +62,6 @@
     }
   ],
   "actionsProcessingEnabled": true,
-  "factoryExecutor": {
-    "enabled": true,
-    "contract": "v1",
-    "title": "Ocean factory worker",
-    "icon": "AI",
-    "actions": {
-      "start": "start",
-      "abort": "abort"
-    },
-    "continueOn": ["failed", "needs_info"],
-    "settingsSchema": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "model": {
-          "type": "string",
-          "title": "Model",
-          "default": "fast"
-        },
-        "playbook": {
-          "type": "string",
-          "title": "Playbook"
-        }
-      }
-    }
-  },
   "actions": [
     {
       "name": "create",

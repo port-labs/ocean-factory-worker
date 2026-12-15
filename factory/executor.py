@@ -14,6 +14,7 @@ from factory.catalog import (
 )
 from factory.client import CheckpointFailed, ReportResponse, report_work_item
 from factory.contract import FactoryContract
+from factory.provider_client import ProviderClient
 from factory.task import Session, Task
 
 # Keep mock steps short so unit tests and local runs finish quickly.
@@ -34,18 +35,18 @@ class FactoryExecutor:
     Fill in ``start`` (and optionally ``run``) in ``factory/worker.py``.
     """
 
-    contract_majors: tuple[str, ...] = ("v1",)
-
     def __init__(
         self,
         *,
         session_base_url: str = "http://localhost:8000",
         mock_step_seconds: float = DEFAULT_MOCK_STEP_SECONDS,
         agent_id: str = DEFAULT_AGENT_ID,
+        provider_client: ProviderClient | None = None,
     ) -> None:
         self.session_base_url = session_base_url.rstrip("/")
         self.mock_step_seconds = mock_step_seconds
         self.agent_id = agent_id
+        self.provider_client = provider_client or ProviderClient()
         self._live: dict[str, LiveWork] = {}
 
     def live(self, session_id: str) -> LiveWork | None:
@@ -61,13 +62,19 @@ class FactoryExecutor:
 
     async def abort(self, session_id: str) -> bool:
         live = self._live.get(session_id)
-        if live is None:
-            return False
-        live.cancel.set()
-        if live.background is not None:
-            live.background.cancel()
-        logger.info(f"Aborted factory session {session_id}")
-        return True
+        if live is not None:
+            live.cancel.set()
+            if live.background is not None:
+                live.background.cancel()
+            logger.info(f"Aborted factory session {session_id}")
+            return True
+        terminated = await self.provider_client.abort_sessions_matching(session_id)
+        if terminated > 0:
+            logger.info(
+                f"Terminated {terminated} provider session(s) matching {session_id}"
+            )
+            return True
+        return False
 
     async def heartbeat(
         self, session_id: str, progress: str | None = None
@@ -87,6 +94,7 @@ class FactoryExecutor:
     async def dispatch(self, task: Task) -> Session:
         """Start work off the Ocean action worker and return session id + url."""
         session = await self.start(task)
+        await self.provider_client.attach_session_trace(session.id, task.stage_run)
         live = LiveWork(task=task, session=session)
         self._live[session.id] = live
         live.background = asyncio.create_task(
@@ -144,11 +152,18 @@ class FactoryExecutor:
                 if run_task in done:
                     await run_task
                     return
-                response = await report_work_item(
-                    live.task,
-                    progress="Working",
-                    session=live.session,
-                )
+                response = None
+                try:
+                    response = await report_work_item(
+                        live.task,
+                        progress="Working",
+                        session=live.session,
+                    )
+                except Exception as error:
+                    logger.warning(
+                        f"Progress report failed for session {live.session.id}: {error}"
+                    )
+                    continue
                 if not response.open:
                     logger.info(
                         f"Factory try closed for session {live.session.id}; stopping"

@@ -63,8 +63,8 @@ async def test_start_dispatches_and_completes_ocean_run() -> None:
 @pytest.mark.asyncio
 async def test_start_rejects_bad_envelope() -> None:
     executor = StartExecutor()
-    with pytest.raises(Exception, match="factory.task/v1"):
-        await executor.execute(_run({"version": "nope"}))  # type: ignore[arg-type]
+    with pytest.raises(Exception, match="Invalid factory task envelope"):
+        await executor.execute(_run({"stage_run": "str_only"}))  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
@@ -100,6 +100,29 @@ async def test_create_provisions_and_upserts_agent() -> None:
 
 
 @pytest.mark.asyncio
+async def test_abort_strips_external_worker_session_prefix() -> None:
+    executor = AbortExecutor()
+    port_client = _port_client()
+    worker = ExampleWorker(mock_step_seconds=5.0)
+    session = await worker.dispatch(parse_factory_task(sample_envelope()))
+    assert worker.live(session.id) is not None
+    abort_spy = AsyncMock(wraps=worker.abort)
+    with (
+        patch("actions.abort_executor.ocean") as ocean,
+        patch.object(executor, "worker", return_value=worker),
+        patch.object(worker, "abort", abort_spy),
+        patch.object(executor, "register_entity", new=AsyncMock()),
+        patch("actions.abort_executor.report_work_item", new=AsyncMock()),
+    ):
+        ocean.port_client = port_client
+        await executor.execute(
+            _run({"sessionId": f"external_worker:{session.id}"})  # type: ignore[arg-type]
+        )
+    abort_spy.assert_awaited_once_with(session.id)
+    port_client.report_run_completed.assert_awaited()
+
+
+@pytest.mark.asyncio
 async def test_abort_unknown_session_still_completes() -> None:
     executor = AbortExecutor()
     port_client = _port_client()
@@ -126,7 +149,7 @@ def test_spec_action_names_match_executors() -> None:
     }
     assert "heartbeat" not in names
     assert spec["actionsProcessingEnabled"] is True
-    assert spec["factoryExecutor"]["enabled"] is True
+    assert "factoryExecutor" not in spec
     kinds = {
         resource["kind"]
         for feature in spec["features"]

@@ -5,7 +5,7 @@ from port_ocean.core.models import IntegrationRun, WorkflowNodeRun
 from pydantic import ConfigDict, Field
 
 from actions.abstract_executor import AbstractFactoryExecutor
-from factory.catalog import catalog
+from factory.catalog import PROVIDER, catalog
 from factory.client import report_work_item
 from integration import ObjectKind
 
@@ -29,7 +29,7 @@ class AbortExecutor(AbstractFactoryExecutor):
 
     async def execute(self, run: IntegrationRun) -> None:
         inputs = AbortInputs.from_execution_properties(run.execution_properties)
-        session_id = inputs.sessionId
+        session_id = inputs.sessionId.removeprefix(f"{PROVIDER}:")
 
         await ocean.port_client.post_run_log(
             run,

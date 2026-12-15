@@ -15,7 +15,6 @@ PORT_API_AUTH_HEADER = "Bearer port-api-token"
 
 def sample_envelope(**overrides: Any) -> dict[str, Any]:
     envelope: dict[str, Any] = {
-        "version": "factory.task/v1",
         "stage_run": "str_abc123",
         "attempt": {"number": 1, "max": 3, "deadline": "2026-12-13T16:00:00Z"},
         "work_item": {

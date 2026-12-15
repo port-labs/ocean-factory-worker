@@ -9,8 +9,6 @@ class FactoryContract:
     Opaque to Port. Branch on these values instead of extra Ocean action names.
     """
 
-    majors: tuple[str, ...] = ("v1",)
-
     def __init__(self, config: dict[str, Any] | None = None) -> None:
         self.config: dict[str, Any] = dict(config or {})
 
@@ -22,9 +20,4 @@ class FactoryContract:
     @property
     def playbook(self) -> str | None:
         value = self.config.get("playbook")
-        return str(value) if value else None
-
-    @property
-    def mode(self) -> str | None:
-        value = self.config.get("mode")
         return str(value) if value else None

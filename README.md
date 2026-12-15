@@ -4,7 +4,7 @@ Cookie-cutter [Port Ocean](https://github.com/port-labs/ocean) integration that 
 
 - Kinds `agent` / `session` mapped onto system blueprints `_agent` / `_agent_session` (cost, tokens, model, prompt, session url).
 - Actions `create` (provision an agent), `start` (create or continue a session), `abort` (cancel).
-- Ocean `start` return is **dispatch-and-return** `{ dispatched, sessionId, url }`. Liveness uses worker-internal `report(progress=…)`; Port does not invoke a heartbeat action. The factory try finishes only via `POST /v1/factory/work-items/:id/report` using the integration’s Port API credentials (same client id/secret as the rest of the Ocean install).
+- Ocean `start` return is **dispatch-and-return** `{ dispatched, sessionId, url }`. Liveness uses worker-internal `report(progress=…)`; Port does not invoke a separate heartbeat action. The factory try finishes only via `POST /v1/factory/work-items/:id/report` using the Ocean install’s Port API credentials (client id/secret, same as the rest of this integration).
 
 Repo name `placeholder-name` is temporary.
 
@@ -85,25 +85,21 @@ Or: `docker build -t ocean-factory-worker . && docker run --env-file .env -p 800
 
 ## Factory executor feature schema
 
-The `factoryExecutor` block in `.port/spec.json` declares the Software Factory contract (`settingsSchema`, Ocean action names, `continueOn`, and so on) for the integration **definition** when you publish or install it.
-
-**This cookie-cutter does not** register that feature schema at runtime. There is no Port API call in `main.py` or elsewhere; Port uses the spec for typical Ocean installs.
-
-If you register or refresh the feature schema against a **live** installation yourself (for example when `settingsSchema` is generated at startup), upsert with:
+On startup, `main.py` upserts the stage `settingsSchema` for this install:
 
 ```http
 POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier
 ```
 
-Use the Ocean installation id for `:integration_id` and a stable slug for `:identifier` (for example `ocean-factory-worker`, matching `defaultInstallationId` when that fits). Send the same JSON shape as the `factoryExecutor` object in `.port/spec.json`. Prefer **POST** over the legacy **PUT** on that path: POST upserts, so re-running against an existing schema does not error.
+The body is `{"settingsSchema": …}` from `factory/runtime_feature_schema.py` (authenticated with the Ocean install’s Port API credentials). Use **POST** (upsert), not **PUT**. `:integration_id` is `OCEAN__INTEGRATION__IDENTIFIER`; `:identifier` is `ocean-factory-worker`.
 
 ## Actions
 
 | Action | Behavior |
 |--------|----------|
 | `create` | Provision a factory agent (Port golden-path self-service action when `agentGoldenPathIdentifier` is set). Upserts `_agent`. Same shape as Claude `create_agent`. |
-| `start` | Parse `factory.task/v1`, open or continue a session (`session.continue`), return `{dispatched, sessionId, url}` immediately, run the agent off this Ocean integration. |
-| `abort` | Cancel the live session (Devin `terminate_session` / Claude `cancel_session`). |
+| `start` | Parse the factory task envelope, open or continue a session (`session.continue`), return `{dispatched, sessionId, url}` immediately, run the agent off this Ocean integration. |
+| `abort` | Cancel the live session, or after a restart list provider sessions tagged with `metadata.port_factory_stage_run` (= factory try / `stage_run`) and terminate matches (Devin `terminate_session` / Claude `cancel_session`). |
 
 Continue is **not** a separate send action: a new `start` with `session.continue` is the follow-up, matching factory `needs_info` / failed retries.
 

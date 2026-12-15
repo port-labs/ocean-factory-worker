@@ -60,6 +60,7 @@ class SessionRecord:
     created_at: str = field(default_factory=_now)
     provider: str = PROVIDER
     pull_request_urls: list[str] = field(default_factory=list)
+    factory_stage_run: str | None = None
 
     def raw(self) -> dict[str, Any]:
         artifacts: dict[str, Any] = {}
@@ -90,6 +91,7 @@ class SessionRecord:
             "started_at": self.created_at,
             "pull_request_urls": list(self.pull_request_urls),
             "artifacts": artifacts,
+            "factory_stage_run": self.factory_stage_run,
         }
 
 

@@ -4,11 +4,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-FACTORY_TASK_VERSION = "factory.task/v1"
-
 
 class FactoryTaskParseError(ValueError):
-    """Raised when execution properties are not a valid factory.task/v1 envelope."""
+    """Raised when execution properties are not a valid factory task envelope."""
 
 
 class Attempt(BaseModel):
@@ -52,11 +50,10 @@ class ReportSpec(BaseModel):
 
 
 class Task(BaseModel):
-    """Customer-facing factory.task/v1 envelope."""
+    """Customer-facing factory task envelope from the Port factory outlet."""
 
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
-    version: str
     stage_run: str
     work_item: WorkItem
     reporting: ReportSpec = Field(alias="report")
@@ -70,7 +67,6 @@ class Task(BaseModel):
     prompt: str | None = None
 
     async def report(self, **body: Any) -> Any:
-        # Circular: client.report_work_item types Task; this method calls the client.
         from factory.client import report_work_item
 
         return await report_work_item(self, **body)
@@ -99,21 +95,15 @@ def _envelope_from_execution_properties(
 
 
 def parse_factory_task(execution_properties: dict[str, Any]) -> Task:
-    """Parse a factory.task/v1 envelope from an Ocean action payload.
+    """Parse a factory task envelope from an Ocean action payload.
 
     Accepts either ``{"task": {<envelope>}}`` (spec.json input) or the envelope
     itself as the execution properties (Port factory outlet).
     """
     envelope = _envelope_from_execution_properties(execution_properties)
     try:
-        task = Task.model_validate(envelope)
+        return Task.model_validate(envelope)
     except ValidationError as error:
         raise FactoryTaskParseError(
-            f"Invalid factory.task/v1 envelope: {error}"
+            f"Invalid factory task envelope: {error}"
         ) from error
-    if task.version != FACTORY_TASK_VERSION:
-        raise FactoryTaskParseError(
-            f"Unsupported factory task version {task.version!r}; "
-            f"this worker implements {FACTORY_TASK_VERSION}"
-        )
-    return task

@@ -68,6 +68,20 @@ async def test_open_false_stops_loop(httpx_mock: HTTPXMock) -> None:
 
 
 @pytest.mark.asyncio
+async def test_abort_after_restart_terminates_provider_session() -> None:
+    worker = ExampleWorker(mock_step_seconds=30.0)
+    task = parse_factory_task(sample_envelope())
+    session = await worker.start(task)
+    await worker.provider_client.attach_session_trace(session.id, task.stage_run)
+    worker._live.clear()
+    aborted = await worker.abort(session.id)
+    assert aborted is True
+    record = catalog.get_session(session.id)
+    assert record is not None
+    assert record.status == "cancelled"
+
+
+@pytest.mark.asyncio
 async def test_abort_cancels_live_work() -> None:
     worker = ExampleWorker(mock_step_seconds=5.0)
     task = parse_factory_task(sample_envelope())

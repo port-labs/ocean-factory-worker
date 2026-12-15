@@ -39,6 +39,14 @@ def merge_session_status(record: SessionRecord, vendor_row: dict[str, Any]) -> N
         record.input_tokens = int(usage.get("input_tokens") or record.input_tokens)
         record.output_tokens = int(usage.get("output_tokens") or record.output_tokens)
         record.cost_usd = float(usage.get("cost_usd") or record.cost_usd)
+    metadata = vendor_row.get("metadata")
+    if isinstance(metadata, dict):
+        trace = metadata.get("port_factory_stage_run")
+        if isinstance(trace, str):
+            record.factory_stage_run = trace
+    trace_field = vendor_row.get("factory_stage_run")
+    if isinstance(trace_field, str):
+        record.factory_stage_run = trace_field
     catalog.apply_vendor_session_pull_requests(record.id, vendor_row)
     catalog.upsert_session(record)
 

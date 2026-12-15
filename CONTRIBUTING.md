@@ -23,10 +23,9 @@ make test
 | `factory/executor.py` | Dispatch-and-return, internal progress reports, abort |
 | `factory/client.py` | Customer report subset + Port API auth |
 | `actions/` | Ocean `AbstractExecutor`s, same shape as Devin / Claude |
-| `.port/spec.json` | Kinds + `create` / `start` / `abort` + `factoryExecutor` feature schema (spec only; no runtime registration in this repo) |
+| `.port/spec.json` | Kinds + `create` / `start` / `abort` actions |
+| `factory/runtime_feature_schema.py` | Stage `settingsSchema` posted on startup |
 | `.port/resources/port-app-config.yml` | Map onto `_agent` / `_agent_session` / `_pull_request` |
-
-Optional runtime feature-schema upsert (not implemented here): `POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier` — do not use `PUT`. See [docs/README.md](docs/README.md).
 
 Do not add a second finish path. The Ocean action return is `{dispatched, session}`;
 the factory try closes only via `task.report(outcome=...)`.

@@ -1,6 +1,6 @@
 ---
 name: factory-worker
-description: Fork this Ocean factory worker and fill start/run so it executes factory.task/v1 like Devin and Claude managed agents.
+description: Fork this Ocean factory worker and fill start/run so it executes factory tasks like Devin and Claude managed agents.
 ---
 
 # Ocean factory worker
@@ -32,9 +32,9 @@ class ExampleWorker(FactoryExecutor):
 
 `start` must not wait for the work to finish. `FactoryExecutor.dispatch` runs `run` in the background and sends worker-internal progress reports until `open: false` or `run` returns.
 
-## Envelope (`factory.task/v1`)
+## Factory task envelope
 
-Read `task.prompt` and/or `task.inputs` / `task.expected_output`. Branch on `task.stage.config` (`FactoryContract`: `model`, `playbook`, `mode`) — not extra Ocean action names.
+Read `task.prompt` and/or `task.inputs` / `task.expected_output`. Branch on `task.stage.config` (`FactoryContract`: `model`, `playbook`) — not extra Ocean action names.
 
 Continue: `task.session.continue` JSON / `task.continue_session_id` in Python.
 
@@ -56,7 +56,7 @@ HTTP: 200 accepted (`open: false` → stop); 422 checkpoints failed → fix arti
 |--------|----------------|
 | `create` | Claude `create_agent` (optional Port golden-path self-service) |
 | `start` | Devin `create_session` / Claude `trigger_agent` (continue via `session.continue`) |
-| `abort` | Devin `terminate_session` / Claude `cancel_session` |
+| `abort` | Devin `terminate_session` / Claude `cancel_session` — tags new sessions with `metadata.port_factory_stage_run` (swap for your vendor’s tag/label field) and lists the provider API when the session is not in memory |
 
 `start` returns `{dispatched: true, sessionId, url}` and completes the Ocean run. That is not the factory try outcome. There is **no** Port-invoked heartbeat action; progress is `report(progress=…)` inside the worker.
 
@@ -74,4 +74,4 @@ Swap `factory/catalog.py` for your vendor list APIs in `main.py` resync handlers
 4. Factory stage: `executor: external_worker`, `executor_settings: { "installation_id": "<installation id>", "config": { "model": "fast" } }`.
 5. MCP: read `docs/README.md` — execution identity and MCP are customer-configured.
 
-`factoryExecutor` lives in `.port/spec.json` only; this repo does not call `POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier` on startup. If you add runtime registration, use that **POST** (upsert), not **PUT** — see `docs/README.md`.
+On startup, `main.py` upserts `settingsSchema` via `POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/ocean-factory-worker` (see `factory/runtime_feature_schema.py`).

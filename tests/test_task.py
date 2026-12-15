@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import pytest
 
-from factory.task import FACTORY_TASK_VERSION, FactoryTaskParseError, parse_factory_task
+from factory.task import FactoryTaskParseError, parse_factory_task
 from tests.conftest import sample_envelope
 
 
 def test_parse_root_envelope() -> None:
     task = parse_factory_task(sample_envelope())
-    assert task.version == FACTORY_TASK_VERSION
     assert task.stage_run == "str_abc123"
     assert task.work_item.identifier == "PORT-1234-fix-login"
     assert task.reporting.url.endswith("/report")
@@ -28,11 +27,6 @@ def test_parse_session_continue_alias() -> None:
     assert task.session.continue_id == "sess_9f2"
 
 
-def test_reject_wrong_version() -> None:
-    with pytest.raises(FactoryTaskParseError, match="Unsupported factory task version"):
-        parse_factory_task(sample_envelope(version="factory.task/v0"))
-
-
 def test_reject_missing_required() -> None:
-    with pytest.raises(FactoryTaskParseError, match="Invalid factory.task/v1"):
-        parse_factory_task({"version": "factory.task/v1"})
+    with pytest.raises(FactoryTaskParseError, match="Invalid factory task envelope"):
+        parse_factory_task({"stage_run": "str_abc123"})
