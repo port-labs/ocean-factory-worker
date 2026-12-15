@@ -7,8 +7,6 @@ from loguru import logger
 from port_ocean.clients.port.utils import handle_port_status_code
 from port_ocean.context.ocean import ocean
 
-FACTORY_EXECUTOR_FEATURE_IDENTIFIER = "ocean-factory-worker"
-
 FACTORY_STAGE_SETTINGS_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -26,13 +24,14 @@ FACTORY_STAGE_SETTINGS_SCHEMA: dict[str, Any] = {
 }
 
 
+def factory_executor_url(integration_id: str, api_base_url: str) -> str:
+    path = f"/v1/integration/{integration_id}/factory-executor"
+    return f"{api_base_url.rstrip('/')}{path}"
+
+
 async def register_factory_executor_feature_schema() -> None:
     integration_id = ocean.app.config.integration.identifier
-    path = (
-        f"/v1/integration/{integration_id}/runtime-feature-schema/"
-        f"factory-executor/{FACTORY_EXECUTOR_FEATURE_IDENTIFIER}"
-    )
-    url = f"{ocean.port_client.auth.api_url}{path}"
+    url = factory_executor_url(integration_id, ocean.port_client.auth.api_url)
     payload = {"settingsSchema": FACTORY_STAGE_SETTINGS_SCHEMA}
     response = await ocean.port_client.client.post(
         url,
@@ -42,5 +41,5 @@ async def register_factory_executor_feature_schema() -> None:
     )
     handle_port_status_code(response)
     logger.info(
-        f"Upserted factory executor feature schema for {FACTORY_EXECUTOR_FEATURE_IDENTIFIER}"
+        f"Upserted factory executor settingsSchema for install {integration_id}"
     )

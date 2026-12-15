@@ -85,13 +85,13 @@ Or: `docker build -t ocean-factory-worker . && docker run --env-file .env -p 800
 
 ## Factory executor feature schema
 
-On startup, `main.py` upserts the stage `settingsSchema` for this install:
+On startup, `main.py` upserts the stage `settingsSchema` for this install (one schema per installation):
 
 ```http
-POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier
+POST /v1/integration/:integration_id/factory-executor
 ```
 
-The body is `{"settingsSchema": …}` from `factory/runtime_feature_schema.py` (authenticated with the Ocean install’s Port API credentials). Use **POST** (upsert), not **PUT**. `:integration_id` is `OCEAN__INTEGRATION__IDENTIFIER`; `:identifier` is `ocean-factory-worker`.
+Body: `{"settingsSchema": …}` from `factory/runtime_feature_schema.py`, using the Ocean install’s Port API credentials. **POST** upserts; the same path supports **GET** (read) and **DELETE** (remove). `:integration_id` is `OCEAN__INTEGRATION__IDENTIFIER`.
 
 ## Actions
 

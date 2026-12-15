@@ -74,4 +74,4 @@ Swap `factory/catalog.py` for your vendor list APIs in `main.py` resync handlers
 4. Factory stage: `executor: external_worker`, `executor_settings: { "installation_id": "<installation id>", "config": { "model": "fast" } }`.
 5. MCP: read `docs/README.md` — execution identity and MCP are customer-configured.
 
-On startup, `main.py` upserts `settingsSchema` via `POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/ocean-factory-worker` (see `factory/runtime_feature_schema.py`).
+On startup, `main.py` upserts `settingsSchema` via `POST /v1/integration/:integration_id/factory-executor` (see `factory/runtime_feature_schema.py`; GET/DELETE on the same path).

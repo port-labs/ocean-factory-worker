@@ -43,9 +43,9 @@ async def test_register_factory_executor_feature_schema_posts_settings(
 
     client.post.assert_awaited_once()
     call = client.post.await_args
-    assert call.args[0] == (
-        "https://api.getport.io/v1/integration/acme-agents/"
-        "runtime-feature-schema/factory-executor/ocean-factory-worker"
+    assert (
+        call.args[0]
+        == "https://api.getport.io/v1/integration/acme-agents/factory-executor"
     )
     assert call.kwargs["json"] == {
         "settingsSchema": FACTORY_STAGE_SETTINGS_SCHEMA,
