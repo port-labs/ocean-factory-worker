@@ -7,7 +7,7 @@ description: Fork this Ocean factory worker and fill start/run so it executes fa
 
 This repo is a cookie-cutter **Ocean integration** that behaves like the Devin and Claude managed-agent executors, for Port Software Factory.
 
-Customers should feel they are looking at another AI executor: kinds `agent` / `session` on `_agent` / `_agent_session`, actions that start or continue a session, send work, abort, and report usage. Finish is **only** `POST /v1/factory/work-items/:id/report`.
+Customers should feel they are looking at another AI executor: kinds `agent` / `session` on `_agent` / `_agent_session`, actions that create/provision an agent, start or continue a session, abort, and report usage. Finish is **only** `POST /v1/factory/work-items/:id/report`.
 
 ## What to edit
 
@@ -30,7 +30,7 @@ class ExampleWorker(FactoryExecutor):
         )
 ```
 
-`start` must not wait for the work to finish. `FactoryExecutor.dispatch` runs `run` in the background and heartbeats until `open: false` or `run` returns.
+`start` must not wait for the work to finish. `FactoryExecutor.dispatch` runs `run` in the background and sends worker-internal progress reports until `open: false` or `run` returns.
 
 ## Envelope (`factory.task/v1`)
 
@@ -54,21 +54,22 @@ HTTP: 200 accepted (`open: false` → stop); 422 checkpoints failed → fix arti
 
 | Action | Same role as |
 |--------|----------------|
+| `create` | Claude `create_agent` (optional Port golden-path self-service) |
 | `start` | Devin `create_session` / Claude `trigger_agent` (continue via `session.continue`) |
-| `heartbeat` | progress + liveness |
 | `abort` | Devin `terminate_session` / Claude `cancel_session` |
 
-`start` returns `{dispatched: true, session: {id, url}}` and completes the Ocean run. That is not the factory try outcome.
+`start` returns `{dispatched: true, sessionId, url}` and completes the Ocean run. That is not the factory try outcome. There is **no** Port-invoked heartbeat action; progress is `report(progress=…)` inside the worker.
 
 ## Catalog
 
 Resync kinds `agent` and `session`. Mapping writes `_agent` / `_agent_session` with identifier `ocean_worker:<id>`, plus model, instructions (prompt), url, tokens, cost. Do not ship copies of the system blueprints in `blueprints.json`.
 
-Swap `factory/catalog.py` for your vendor list APIs in `main.py` resync handlers.
+Swap `factory/catalog.py` for your vendor list APIs in `main.py` resync handlers. See `factory/examples/` for polling vs webhook live status.
 
 ## Deploy
 
 1. `OCEAN__PORT__CLIENT_ID` / `OCEAN__PORT__CLIENT_SECRET` (nested form, not `OCEAN_PORT_*`).
 2. `OCEAN__INTEGRATION__IDENTIFIER` = the installation id.
 3. `OCEAN__ACTIONS_PROCESSOR__ENABLED=true`.
-4. Factory stage: `executor: ocean_worker`, `executor_settings: { "worker": "<installation id>", "config": { "model": "fast" } }`.
+4. Factory stage: `executor: ocean_worker`, `executor_settings: { "installation_id": "<installation id>", "config": { "model": "fast" } }`.
+5. MCP: read `docs/README.md` — execution identity and MCP are customer-configured.
