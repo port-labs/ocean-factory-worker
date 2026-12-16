@@ -49,13 +49,13 @@ Port cannot complete steps 4–6 for you from the Ocean side alone; they require
 
 ### Factory executor feature schema
 
-On `on_start`, the integration upserts stage validation schema to Port (one per installation):
+On `on_start`, the integration registers its executor with factory-service:
 
 ```http
 PUT /v1/factory/installations/:installation_id/executor
 ```
 
-Body: `{"settingsSchema": …}` defined in `factory/runtime_feature_schema.py`. **GET** and **DELETE** use the same URL. Uses the same Port API auth as other calls from this install (`OCEAN__PORT__CLIENT_ID` / `SECRET`). **POST** upserts.
+Body: `{"version": …, "settings_schema": …}` from `factory/runtime_feature_schema.py`. Uses the same Port API auth as other calls from this install (`OCEAN__PORT__CLIENT_ID` / `SECRET`).
 
 ### Related material
 
