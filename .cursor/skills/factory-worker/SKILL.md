@@ -74,4 +74,4 @@ Swap `factory/catalog.py` for your vendor list APIs in `main.py` resync handlers
 4. Factory stage: `executor: external_worker`, `executor_settings: { "installation_id": "<installation id>", "config": { "model": "fast" } }`.
 5. MCP: read `docs/README.md` — execution identity and MCP are customer-configured.
 
-On startup, `main.py` registers the executor via `PUT /v1/factory/installations/:installation_id/executor` with `version` and `settings_schema` (see `factory/runtime_feature_schema.py`).
+On startup, `main.py` registers the org-scoped executor via `PUT /v1/factory/installations/:installation_id/executor` with `settings_schema` (see `factory/runtime_feature_schema.py`).

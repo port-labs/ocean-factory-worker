@@ -91,7 +91,7 @@ On startup, `main.py` registers the factory executor for this installation:
 PUT /v1/factory/installations/:installation_id/executor
 ```
 
-Body: `{"version": …, "settings_schema": …}` from `factory/runtime_feature_schema.py` (`version` is `ocean.port_client.integration_version`, the same value Ocean passes when constructing the Port client). Uses the install’s Port API credentials. `:installation_id` is `OCEAN__INTEGRATION__IDENTIFIER`.
+Body: `{"settings_schema": …}` from `factory/runtime_feature_schema.py`. Uses the install’s Port API credentials. `:installation_id` is `OCEAN__INTEGRATION__IDENTIFIER`.
 
 ## Actions
 

@@ -55,7 +55,7 @@ On `on_start`, the integration registers its executor with factory-service:
 PUT /v1/factory/installations/:installation_id/executor
 ```
 
-Body: `{"version": …, "settings_schema": …}` from `factory/runtime_feature_schema.py`. Uses the same Port API auth as other calls from this install (`OCEAN__PORT__CLIENT_ID` / `SECRET`).
+Body: `{"settings_schema": …}` from `factory/runtime_feature_schema.py`. Uses the same Port API auth as other calls from this install (`OCEAN__PORT__CLIENT_ID` / `SECRET`).
 
 ### Related material
 
