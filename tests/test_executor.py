@@ -8,8 +8,8 @@ from pytest_httpx import HTTPXMock
 
 from factory.catalog import catalog, catalog_identifier
 from factory.task import Session, parse_factory_task
-from factory.worker import ExampleWorker, get_worker
-from tests.conftest import REPORT_URL, sample_envelope
+from factory.worker import ExampleWorker
+from tests.conftest import REPORT_URL, task_execution_properties
 
 
 def _success_payload() -> dict[str, object]:
@@ -22,7 +22,7 @@ async def test_dispatch_returns_before_report(
 ) -> None:
     httpx_mock.add_response(method="POST", url=REPORT_URL, json=_success_payload())
     worker = ExampleWorker(mock_step_seconds=0.2)
-    task = parse_factory_task(sample_envelope())
+    task = parse_factory_task(task_execution_properties())
     started = asyncio.get_event_loop().time()
     session = await worker.dispatch(task)
     elapsed = asyncio.get_event_loop().time() - started
@@ -56,7 +56,7 @@ async def test_open_false_stops_loop(httpx_mock: HTTPXMock) -> None:
         json={"open": False, "ignored": False, "state": "cancelled"},
     )
     worker = ExampleWorker(mock_step_seconds=1.0)
-    task = parse_factory_task(sample_envelope())
+    task = parse_factory_task(task_execution_properties())
     # Force a heartbeat before the mock finishes: interval 0, long mock step.
     task.reporting.heartbeat_seconds = 0
     session = await worker.dispatch(task)
@@ -70,7 +70,7 @@ async def test_open_false_stops_loop(httpx_mock: HTTPXMock) -> None:
 @pytest.mark.asyncio
 async def test_abort_after_restart_terminates_provider_session() -> None:
     worker = ExampleWorker(mock_step_seconds=30.0)
-    task = parse_factory_task(sample_envelope())
+    task = parse_factory_task(task_execution_properties())
     session = await worker.start(task)
     await worker.provider_client.attach_session_trace(session.id, task.stage_run)
     worker._live.clear()
@@ -84,7 +84,7 @@ async def test_abort_after_restart_terminates_provider_session() -> None:
 @pytest.mark.asyncio
 async def test_abort_cancels_live_work() -> None:
     worker = ExampleWorker(mock_step_seconds=5.0)
-    task = parse_factory_task(sample_envelope())
+    task = parse_factory_task(task_execution_properties())
     session = await worker.dispatch(task)
     background = worker.live(session.id).background if worker.live(session.id) else None
     assert await worker.abort(session.id) is True
@@ -102,10 +102,12 @@ async def test_abort_cancels_live_work() -> None:
 
 @pytest.mark.asyncio
 async def test_continue_reuses_session() -> None:
-    worker = get_worker(mock_step_seconds=0.01)
-    first = parse_factory_task(sample_envelope())
+    worker = ExampleWorker(mock_step_seconds=0.01)
+    first = parse_factory_task(task_execution_properties())
     session = await worker.start(first)
-    continued = parse_factory_task(sample_envelope(session={"continue": session.id}))
+    continued = parse_factory_task(
+        task_execution_properties(session={"continue": session.id})
+    )
     again = await worker.start(continued)
     assert again.id == session.id
     assert again.url == session.url
@@ -121,7 +123,7 @@ async def test_checkpoint_failed_retries_once(httpx_mock: HTTPXMock) -> None:
     )
     httpx_mock.add_response(method="POST", url=REPORT_URL, json=_success_payload())
     worker = ExampleWorker(mock_step_seconds=0.01)
-    task = parse_factory_task(sample_envelope())
+    task = parse_factory_task(task_execution_properties())
     session = await worker.dispatch(task)
     live = worker.live(session.id)
     assert live is not None
@@ -135,6 +137,18 @@ def test_catalog_identifier() -> None:
         catalog_identifier("external_worker:example-worker")
         == "external_worker:example-worker"
     )
+
+
+@pytest.mark.asyncio
+async def test_mock_run_uses_stage_config_model_default() -> None:
+    worker = ExampleWorker(mock_step_seconds=0.01)
+    task = parse_factory_task(
+        task_execution_properties(stage={"identifier": "fix", "config": {}})
+    )
+    session = await worker.start(task)
+    record = catalog.get_session(session.id)
+    assert record is not None
+    assert record.model == "mock"
 
 
 def test_session_model() -> None:

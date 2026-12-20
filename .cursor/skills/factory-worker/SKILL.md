@@ -34,7 +34,7 @@ class ExampleWorker(FactoryExecutor):
 
 ## Factory task envelope
 
-Read `task.prompt` and/or `task.inputs` / `task.expected_output`. Branch on `task.stage.config` (`FactoryContract`: `model`, `playbook`) — not extra Ocean action names.
+Read `task.prompt` and/or `task.inputs` / `task.expected_output`. Branch on `task.stage.config` keys (e.g. `model`, `playbook`) — not extra Ocean action names.
 
 Continue: `task.session.continue` JSON / `task.continue_session_id` in Python.
 

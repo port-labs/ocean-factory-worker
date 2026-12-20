@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 
+from factory.catalog import catalog
 from factory.task import Task, parse_factory_task
-from factory.worker import reset_worker
 
 REPORT_URL = "https://api.getport.io/v1/factory/work-items/PORT-1234-fix-login/report"
 PORT_API_AUTH_HEADER = "Bearer port-api-token"
@@ -47,17 +47,22 @@ def sample_envelope(**overrides: Any) -> dict[str, Any]:
     return envelope
 
 
+def task_execution_properties(**envelope_overrides: Any) -> dict[str, Any]:
+    return {"task": sample_envelope(**envelope_overrides)}
+
+
 @pytest.fixture(autouse=True)
-def _reset_runtime() -> None:
-    reset_worker()
+def _reset_catalog() -> None:
+    catalog.reset()
     yield
-    reset_worker()
+    catalog.reset()
 
 
 @pytest.fixture(autouse=True)
 def _port_api_auth_for_reports(monkeypatch: pytest.MonkeyPatch) -> None:
     port_client = MagicMock()
     port_client.client = httpx.AsyncClient()
+    port_client.auth.api_url = "https://api.getport.io/v1"
     port_client.auth.headers = AsyncMock(
         return_value={"Authorization": PORT_API_AUTH_HEADER}
     )
@@ -73,4 +78,4 @@ def envelope() -> dict[str, Any]:
 
 @pytest.fixture
 def task(envelope: dict[str, Any]) -> Task:
-    return parse_factory_task(envelope)
+    return parse_factory_task({"task": envelope})

@@ -7,6 +7,9 @@ Point the vendor at ``{OCEAN__BASE_URL}/integrations/webhook``.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 from typing import Any
 
 from port_ocean.context.event import EventType, event_context
@@ -21,6 +24,11 @@ from factory.catalog import catalog
 from integration import ObjectKind
 
 
+def _webhook_signature_hex(secret: str, payload: dict[str, Any]) -> str:
+    body = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    return hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+
 class ExampleSessionWebhookProcessor(AbstractWebhookProcessor):
     """Map one vendor webhook payload to catalog upserts."""
 
@@ -28,10 +36,18 @@ class ExampleSessionWebhookProcessor(AbstractWebhookProcessor):
         self, payload: dict[str, Any], headers: dict[str, str]
     ) -> bool:
         secret = ocean.integration_config.get("webhook_signing_secret")
-        if not secret:
-            return True
-        signature = headers.get("x-signature") or headers.get("X-Signature")
-        return isinstance(signature, str) and signature == str(secret)
+        authenticated = False
+        if secret:
+            signature = headers.get("x-signature") or headers.get("X-Signature")
+            if isinstance(signature, str) and isinstance(secret, str):
+                expected = _webhook_signature_hex(secret, payload)
+                provided = (
+                    signature.removeprefix("sha256=")
+                    if signature.startswith("sha256=")
+                    else signature
+                )
+                authenticated = hmac.compare_digest(expected, provided)
+        return authenticated
 
     async def handle_event(
         self, payload: dict[str, Any], resource: ResourceConfig

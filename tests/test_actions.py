@@ -15,7 +15,7 @@ from actions.start_executor import StartExecutor
 from factory.catalog import AgentRecord, catalog
 from factory.task import parse_factory_task
 from factory.worker import ExampleWorker
-from tests.conftest import REPORT_URL, sample_envelope
+from tests.conftest import REPORT_URL, task_execution_properties
 
 
 def _run(properties: dict[str, Any]) -> SimpleNamespace:
@@ -36,9 +36,9 @@ def _port_client() -> MagicMock:
 
 @pytest.mark.asyncio
 async def test_start_dispatches_and_completes_ocean_run() -> None:
-    envelope = sample_envelope()
+    properties = task_execution_properties()
     worker = ExampleWorker(mock_step_seconds=5.0)
-    session = await worker.start(parse_factory_task(envelope))
+    session = await worker.start(parse_factory_task(properties))
     worker.dispatch = AsyncMock(return_value=session)  # type: ignore[method-assign]
     executor = StartExecutor()
     port_client = _port_client()
@@ -48,7 +48,7 @@ async def test_start_dispatches_and_completes_ocean_run() -> None:
         patch.object(executor, "register_entity", new=AsyncMock()),
     ):
         ocean.port_client = port_client
-        await executor.execute(_run(envelope))  # type: ignore[arg-type]
+        await executor.execute(_run(properties))  # type: ignore[arg-type]
 
     port_client.update_run_started.assert_awaited()
     extra = port_client.update_run_started.await_args.kwargs["extra_output"]
@@ -64,7 +64,7 @@ async def test_start_dispatches_and_completes_ocean_run() -> None:
 async def test_start_rejects_bad_envelope() -> None:
     executor = StartExecutor()
     with pytest.raises(Exception, match="Invalid factory task envelope"):
-        await executor.execute(_run({"stage_run": "str_only"}))  # type: ignore[arg-type]
+        await executor.execute(_run({"task": {"stage_run": "str_only"}}))  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
@@ -104,7 +104,7 @@ async def test_abort_strips_external_worker_session_prefix() -> None:
     executor = AbortExecutor()
     port_client = _port_client()
     worker = ExampleWorker(mock_step_seconds=5.0)
-    session = await worker.dispatch(parse_factory_task(sample_envelope()))
+    session = await worker.dispatch(parse_factory_task(task_execution_properties()))
     assert worker.live(session.id) is not None
     abort_spy = AsyncMock(wraps=worker.abort)
     with (

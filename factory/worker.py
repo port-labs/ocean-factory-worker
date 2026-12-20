@@ -3,7 +3,6 @@ from __future__ import annotations
 import uuid
 
 from factory.catalog import catalog
-from factory.contract import FactoryContract
 from factory.executor import FactoryExecutor
 from factory.task import Session, Task
 
@@ -21,7 +20,9 @@ class ExampleWorker(FactoryExecutor):
     """
 
     async def start(self, task: Task) -> Session:
-        contract = FactoryContract(task.stage.config)
+        stage_config = task.stage.config
+        model_value = stage_config.get("model")
+        model = str(model_value) if model_value else "mock"
         continue_id = task.continue_session_id
         if continue_id:
             existing = catalog.get_session(continue_id)
@@ -36,33 +37,19 @@ class ExampleWorker(FactoryExecutor):
         record = self.remember_session(
             session_id=session_id,
             title=title,
-            model=contract.model,
+            model=model,
             prompt=task.prompt or task.stage.instructions or title,
         )
         return Session(id=record.id, url=record.url)
 
 
-_worker: ExampleWorker | None = None
+def example_worker_from_integration_config() -> ExampleWorker:
+    from port_ocean.context.ocean import ocean
 
-
-def get_worker(
-    *,
-    session_base_url: str = "http://localhost:8000",
-    mock_step_seconds: float = 0.05,
-) -> ExampleWorker:
-    global _worker
-    if _worker is None:
-        _worker = ExampleWorker(
-            session_base_url=session_base_url,
-            mock_step_seconds=mock_step_seconds,
-        )
-        return _worker
-    _worker.session_base_url = session_base_url.rstrip("/")
-    _worker.mock_step_seconds = mock_step_seconds
-    return _worker
-
-
-def reset_worker() -> None:
-    global _worker
-    _worker = None
-    catalog.reset()
+    config = ocean.integration_config
+    return ExampleWorker(
+        session_base_url=str(
+            config.get("session_base_url") or "http://localhost:8000"
+        ),
+        mock_step_seconds=float(config.get("mock_step_seconds") or 0.5),
+    )

@@ -13,7 +13,6 @@ from factory.catalog import (
     catalog,
 )
 from factory.client import CheckpointFailed, ReportResponse, report_work_item
-from factory.contract import FactoryContract
 from factory.provider_client import ProviderClient
 from factory.task import Session, Task
 
@@ -185,7 +184,9 @@ class FactoryExecutor:
 
     async def _mock_run(self, task: Task, session: Session) -> None:
         """Deterministic stand-in for a paid LLM. Replace in ``worker.py``."""
-        contract = FactoryContract(task.stage.config)
+        stage_config = task.stage.config
+        model_value = stage_config.get("model")
+        stage_model = str(model_value) if model_value else "mock"
         record = catalog.get_session(session.id)
         if record is not None:
             record.status = "running"
@@ -205,7 +206,7 @@ class FactoryExecutor:
             record.input_tokens = int(usage["input_tokens"])
             record.output_tokens = int(usage["output_tokens"])
             record.cost_usd = float(usage["cost_usd"])
-            record.model = contract.model
+            record.model = stage_model
             catalog.upsert_session(record)
 
         try:

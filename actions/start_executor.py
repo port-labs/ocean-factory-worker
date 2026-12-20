@@ -5,7 +5,7 @@ from port_ocean.context.ocean import ocean
 from port_ocean.core.handlers.actions.action_input import AbstractActionInput
 from port_ocean.core.models import IntegrationRun, WorkflowNodeRun
 from port_ocean.exceptions.execution_manager import ActionExecutionError
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict
 
 from actions.abstract_executor import AbstractFactoryExecutor
 from factory.catalog import catalog
@@ -18,11 +18,11 @@ SESSION_DISPATCHED_STATUS_LABEL = "Session dispatched"
 
 
 class StartInputs(AbstractActionInput):
-    """Optional wrapper. Factory may also pass the envelope at the root."""
+    """Factory task envelope wrapper (``.port/spec.json``)."""
 
     model_config = ConfigDict(extra="allow")
 
-    task: dict[str, Any] | None = Field(default=None)
+    task: dict[str, Any]
 
 
 class StartExecutor(AbstractFactoryExecutor):
@@ -35,12 +35,13 @@ class StartExecutor(AbstractFactoryExecutor):
     ACTION_NAME = "start"
 
     async def _get_partition_key(self, run: IntegrationRun) -> str | None:
-        envelope = _envelope(run.execution_properties)
-        session = envelope.get("session")
-        if isinstance(session, dict):
-            continue_id = session.get("continue")
-            if isinstance(continue_id, str) and continue_id:
-                return continue_id
+        task_payload = run.execution_properties.get("task")
+        if isinstance(task_payload, dict):
+            session = task_payload.get("session")
+            if isinstance(session, dict):
+                continue_id = session.get("continue")
+                if isinstance(continue_id, str) and continue_id:
+                    return continue_id
         return None
 
     async def execute(self, run: IntegrationRun) -> None:
@@ -92,10 +93,3 @@ class StartExecutor(AbstractFactoryExecutor):
             f"Dispatched factory session {session.id}: {session.url}",
             status_label=SESSION_DISPATCHED_STATUS_LABEL,
         )
-
-
-def _envelope(execution_properties: dict[str, Any]) -> dict[str, Any]:
-    nested = execution_properties.get("task")
-    if isinstance(nested, dict):
-        return nested
-    return execution_properties

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any, Literal
+from urllib.parse import quote
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
@@ -79,6 +80,12 @@ class CheckpointFailed(FactoryReportError):
         self.checks = checks
 
 
+def factory_report_url(work_item_identifier: str, api_base_url: str) -> str:
+    base = api_base_url.rstrip("/")
+    encoded = quote(work_item_identifier, safe="")
+    return f"{base}/factory/work-items/{encoded}/report"
+
+
 def customer_report_body(
     task: Task,
     *,
@@ -154,6 +161,15 @@ async def _port_report_headers() -> dict[str, str]:
     return headers
 
 
+async def _trusted_factory_report_url(task: Task) -> str:
+    from port_ocean.context.ocean import ocean
+
+    return factory_report_url(
+        task.work_item.identifier,
+        ocean.port_client.auth.api_url,
+    )
+
+
 async def report_work_item(
     task: Task,
     *,
@@ -182,6 +198,7 @@ async def report_work_item(
         session=session,
     )
     headers = await _port_report_headers()
+    url = await _trusted_factory_report_url(task)
     owns_client = client is None
     if client is not None:
         http = client
@@ -190,7 +207,7 @@ async def report_work_item(
 
         http = ocean.port_client.client
     try:
-        return await _post_with_409_retry(http, task.reporting.url, headers, body)
+        return await _post_with_409_retry(http, url, headers, body)
     finally:
         if owns_client and client is not None:
             await http.aclose()

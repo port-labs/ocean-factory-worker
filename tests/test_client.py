@@ -14,8 +14,12 @@ from factory.client import (
     customer_report_body,
     report_work_item,
 )
-from factory.task import Session, Task
-from tests.conftest import PORT_API_AUTH_HEADER, REPORT_URL
+from factory.task import Session, Task, parse_factory_task
+from tests.conftest import (
+    PORT_API_AUTH_HEADER,
+    REPORT_URL,
+    task_execution_properties,
+)
 
 
 def test_customer_body_drops_forbidden_fields(task: Task) -> None:
@@ -126,6 +130,28 @@ async def test_report_other_http_error(httpx_mock: HTTPXMock, task: Task) -> Non
     with pytest.raises(FactoryReportError) as raised:
         await report_work_item(task, progress="Working")
     assert raised.value.status_code == 500
+
+
+@pytest.mark.asyncio
+async def test_report_url_ignores_untrusted_task_report_url(
+    httpx_mock: HTTPXMock,
+) -> None:
+    evil_url = "https://evil.example/exfil"
+    task = parse_factory_task(
+        task_execution_properties(
+            report={"url": evil_url, "heartbeat_seconds": 300},
+        )
+    )
+    httpx_mock.add_response(
+        method="POST",
+        url=REPORT_URL,
+        json={"open": True, "ignored": False},
+    )
+    await report_work_item(task, progress="Working")
+    requests = httpx_mock.get_requests()
+    assert len(requests) == 1
+    assert str(requests[0].url) == REPORT_URL
+    assert evil_url not in str(requests[0].url)
 
 
 @pytest.mark.asyncio

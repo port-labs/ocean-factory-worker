@@ -85,24 +85,18 @@ class Session(BaseModel):
     url: str
 
 
-def _envelope_from_execution_properties(
-    execution_properties: dict[str, Any],
-) -> dict[str, Any]:
-    nested = execution_properties.get("task")
-    if isinstance(nested, dict):
-        return nested
-    return execution_properties
-
-
 def parse_factory_task(execution_properties: dict[str, Any]) -> Task:
     """Parse a factory task envelope from an Ocean action payload.
 
-    Accepts either ``{"task": {<envelope>}}`` (spec.json input) or the envelope
-    itself as the execution properties (Port factory outlet).
+    Expects ``{"task": {<envelope>}}`` as defined in ``.port/spec.json``.
     """
-    envelope = _envelope_from_execution_properties(execution_properties)
+    nested = execution_properties.get("task")
+    if not isinstance(nested, dict):
+        raise FactoryTaskParseError(
+            'Invalid factory task envelope: expected {"task": {<envelope>}}'
+        )
     try:
-        return Task.model_validate(envelope)
+        return Task.model_validate(nested)
     except ValidationError as error:
         raise FactoryTaskParseError(
             f"Invalid factory task envelope: {error}"

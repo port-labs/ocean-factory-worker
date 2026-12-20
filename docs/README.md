@@ -24,7 +24,7 @@ Three separate credentials:
 
 | Credential | Used for | Who configures it |
 | --- | --- | --- |
-| Ocean install (`OCEAN__PORT__CLIENT_ID` / `SECRET`) | Claim action runs, upsert catalog entities, and `POST /v1/factory/work-items/:id/report` from `task.reporting.url` | You, in the cluster / `.env` |
+| Ocean install (`OCEAN__PORT__CLIENT_ID` / `SECRET`) | Claim action runs, upsert catalog entities, and `POST /v1/factory/work-items/:work_item_id/report` (built from the install API base + `task.work_item.identifier`; `task.report.url` is metadata only) | You, in the cluster / `.env` |
 | **Execution identity** (optional service account on the stage) | Mint a short-lived Port API token for the **agent** to call Port MCP / GitHub MCP (not for factory reports in this worker) | You, on the factory stage `executor_settings.execution_identity` |
 
 Use the Ocean install credentials for factory reports inside this integration. Do not use that same org token as the agent’s MCP bearer when you configure execution identity for MCP. Devin and Claude managed-agents inject `MCP_PORT_TOKEN` from the workflow node’s execution identity; custom `external_worker` installs should follow the same pattern when you add MCP to your agent.

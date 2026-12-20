@@ -8,7 +8,6 @@ from port_ocean.core.ocean_types import ASYNC_GENERATOR_RESYNC_TYPE
 from actions.registry import register_action_executors
 from factory.catalog import catalog
 from factory.runtime_feature_schema import register_factory_executor_feature_schema
-from factory.worker import get_worker
 from integration import ObjectKind, SessionResourceConfig
 
 
@@ -37,11 +36,6 @@ async def on_resync_pull_requests(kind: str) -> ASYNC_GENERATOR_RESYNC_TYPE:
 @ocean.on_start()
 async def on_start() -> None:
     logger.info("Starting Ocean factory worker")
-    config = ocean.integration_config
-    get_worker(
-        session_base_url=str(config.get("session_base_url") or "http://localhost:8000"),
-        mock_step_seconds=float(config.get("mock_step_seconds") or 0.5),
-    )
     try:
         await register_factory_executor_feature_schema()
     except Exception as error:

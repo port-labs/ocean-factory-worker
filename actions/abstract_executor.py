@@ -9,7 +9,7 @@ from port_ocean.core.handlers.webhook.abstract_webhook_processor import (
 )
 from port_ocean.core.models import IntegrationRun
 
-from factory.worker import ExampleWorker, get_worker
+from factory.worker import ExampleWorker, example_worker_from_integration_config
 
 
 class AbstractFactoryExecutor(AbstractExecutor):
@@ -23,14 +23,13 @@ class AbstractFactoryExecutor(AbstractExecutor):
 
     WEBHOOK_PROCESSOR_CLASS: type[AbstractWebhookProcessor] | None = None
 
+    def __init__(self, worker: ExampleWorker | None = None) -> None:
+        self._worker = worker
+
     def worker(self) -> ExampleWorker:
-        config = ocean.integration_config
-        return get_worker(
-            session_base_url=str(
-                config.get("session_base_url") or "http://localhost:8000"
-            ),
-            mock_step_seconds=float(config.get("mock_step_seconds") or 0.5),
-        )
+        if self._worker is None:
+            self._worker = example_worker_from_integration_config()
+        return self._worker
 
     async def is_close_to_rate_limit(self, run: IntegrationRun) -> bool:
         return False
