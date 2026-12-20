@@ -10,7 +10,7 @@
   internal `report(progress=…)` (no Port heartbeat action). Finish is
   `POST /v1/factory/work-items/:id/report` with the Ocean install’s Port API
   credentials.
-- Org-scoped factory executor registration on startup (`settings_schema` via
-  `PUT /v1/factory/installations/:installation_id/executor`,
-  `factory/runtime_feature_schema.py`).
+- Factory executor `settingsSchema` registration on startup via
+  `POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/ocean-factory-worker`
+  (`factory/runtime_feature_schema.py`).
 - Deterministic mock agent so CI and local runs need no paid LLM.

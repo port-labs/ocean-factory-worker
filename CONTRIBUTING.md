@@ -24,7 +24,7 @@ make test
 | `factory/client.py` | Customer report subset + Port API auth |
 | `actions/` | Ocean `AbstractExecutor`s, same shape as Devin / Claude |
 | `.port/spec.json` | Kinds + `create` / `start` / `abort` actions |
-| `factory/runtime_feature_schema.py` | Executor `settings_schema` registered on startup |
+| `factory/runtime_feature_schema.py` | Executor `settingsSchema` registered on startup |
 | `.port/resources/port-app-config.yml` | Map onto `_agent` / `_agent_session` / `_pull_request` |
 
 Do not add a second finish path. The Ocean action return is `{dispatched, session}`;

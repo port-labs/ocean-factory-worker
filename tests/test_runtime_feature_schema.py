@@ -34,16 +34,16 @@ def _make_ocean(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 def _http_response(status_code: int) -> httpx.Response:
     return httpx.Response(
         status_code,
-        request=httpx.Request("PUT", "https://api.getport.io"),
+        request=httpx.Request("POST", "https://api.getport.io"),
     )
 
 
 @pytest.mark.asyncio
-async def test_register_factory_executor_puts_settings(
+async def test_register_factory_executor_posts_settings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client = _make_ocean(monkeypatch)
-    client.put = AsyncMock(return_value=_http_response(200))
+    client.post = AsyncMock(return_value=_http_response(200))
     status_spy = MagicMock()
     monkeypatch.setattr(
         "factory.runtime_feature_schema.handle_port_status_code",
@@ -52,14 +52,14 @@ async def test_register_factory_executor_puts_settings(
 
     await register_factory_executor_feature_schema()
 
-    client.put.assert_awaited_once()
-    call = client.put.await_args
-    assert (
-        call.args[0]
-        == "https://api.getport.io/v1/factory/installations/acme-agents/executor"
+    client.post.assert_awaited_once()
+    call = client.post.await_args
+    assert call.args[0] == (
+        "https://api.getport.io/v1/integration/acme-agents/"
+        "runtime-feature-schema/factory-executor/ocean-factory-worker"
     )
     assert call.kwargs["json"] == {
-        "settings_schema": FACTORY_STAGE_SETTINGS_SCHEMA,
+        "settingsSchema": FACTORY_STAGE_SETTINGS_SCHEMA,
     }
     status_spy.assert_called_once()
 
@@ -70,7 +70,7 @@ async def test_register_factory_executor_error_uses_handle_port_status_code(
 ) -> None:
     client = _make_ocean(monkeypatch)
     failed = _http_response(500)
-    client.put = AsyncMock(return_value=failed)
+    client.post = AsyncMock(return_value=failed)
     status_spy = MagicMock(side_effect=lambda response: response.raise_for_status())
     monkeypatch.setattr(
         "factory.runtime_feature_schema.handle_port_status_code",
@@ -80,5 +80,5 @@ async def test_register_factory_executor_error_uses_handle_port_status_code(
     with pytest.raises(httpx.HTTPStatusError):
         await register_factory_executor_feature_schema()
 
-    client.put.assert_awaited_once()
+    client.post.assert_awaited_once()
     status_spy.assert_called_once_with(failed)

@@ -85,13 +85,13 @@ Or: `docker build -t ocean-factory-worker . && docker run --env-file .env -p 800
 
 ## Factory executor feature schema
 
-On startup, `main.py` registers the factory executor for this installation:
+On startup, `main.py` upserts the stage `settingsSchema` for this install:
 
 ```http
-PUT /v1/factory/installations/:installation_id/executor
+POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier
 ```
 
-Body: `{"settings_schema": …}` from `factory/runtime_feature_schema.py`. Uses the install’s Port API credentials. `:installation_id` is `OCEAN__INTEGRATION__IDENTIFIER`.
+Body: `{"settingsSchema": …}` from `factory/runtime_feature_schema.py`. Uses the install’s Port API credentials. `:integration_id` is `OCEAN__INTEGRATION__IDENTIFIER`; `:identifier` is `ocean-factory-worker`.
 
 ## Actions
 
