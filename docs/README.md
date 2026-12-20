@@ -33,7 +33,7 @@ Use the Ocean install credentials for factory reports inside this integration. D
 
 1. **Ocean integration** — Self-hosted install with `OCEAN__ACTIONS_PROCESSOR__ENABLED=true`, `OCEAN__INTEGRATION__IDENTIFIER` matching the factory stage `installation_id`, and resync mapping for `_agent` / `_agent_session` (see `.port/resources/port-app-config.yml`).
 
-2. **Factory stage** — `executor: external_worker`, `executor_settings.installation_id`, optional `config` (validated against your feature schema `settingsSchema`), and optional `execution_identity` referencing a Port service account.
+2. **Factory stage** — `executor: external_worker`, `executor_settings.installation_id`, optional `config` (validated against your definition schema `settingsSchema`), and optional `execution_identity` referencing a Port service account.
 
 3. **Execution identity service account** — Create in Port with the minimum scopes your agent needs (catalog read, GitHub via Port’s GitHub MCP integration, etc.). Assign it on the stage when you want the agent to act as that principal.
 
@@ -47,15 +47,17 @@ Use the Ocean install credentials for factory reports inside this integration. D
 
 Port cannot complete steps 4–6 for you from the Ocean side alone; they require org-level MCP and GitHub setup plus explicit injection into the agent process.
 
-### Factory executor feature schema
+### Factory executor definition schema
 
 On `on_start`, the integration upserts stage validation schema to Port (integ-service):
 
 ```http
-POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier
+POST /v1/integrations/:integration_id/runtime-definition-schema/factory_executor/:identifier
 ```
 
-Body: `{"settingsSchema": …}` defined in `factory/runtime_feature_schema.py`. Uses the same Port API auth as other calls from this install (`OCEAN__PORT__CLIENT_ID` / `SECRET`). **POST** upserts; do not use **PUT**. `:identifier` is `ocean-factory-worker`.
+Body: `{"settingsSchema": …}` defined in `factory/runtime_definition_schema.py`. Uses the same Port API auth as other calls from this install (`OCEAN__PORT__CLIENT_ID` / `SECRET`). **POST** upserts; do not use **PUT**. `:identifier` is `ocean-factory-worker`.
+
+Port keys runtime definitions by `(integrationType, version)`; native S3 definitions take precedence over MongoDB definitions for the same key.
 
 ### Related material
 

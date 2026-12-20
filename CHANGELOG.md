@@ -11,6 +11,6 @@
   `POST /v1/factory/work-items/:id/report` with the Ocean install’s Port API
   credentials.
 - Factory executor `settingsSchema` registration on startup via
-  `POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/ocean-factory-worker`
-  (`factory/runtime_feature_schema.py`).
+  `POST /v1/integrations/:integration_id/runtime-definition-schema/factory_executor/ocean-factory-worker`
+  (`factory/runtime_definition_schema.py`).
 - Deterministic mock agent so CI and local runs need no paid LLM.

@@ -7,7 +7,7 @@ from port_ocean.core.ocean_types import ASYNC_GENERATOR_RESYNC_TYPE
 
 from actions.registry import register_action_executors
 from factory.catalog import catalog
-from factory.runtime_feature_schema import register_factory_executor_feature_schema
+from factory.runtime_definition_schema import register_factory_executor_definition_schema
 from integration import ObjectKind, SessionResourceConfig
 
 
@@ -37,9 +37,9 @@ async def on_resync_pull_requests(kind: str) -> ASYNC_GENERATOR_RESYNC_TYPE:
 async def on_start() -> None:
     logger.info("Starting Ocean factory worker")
     try:
-        await register_factory_executor_feature_schema()
+        await register_factory_executor_definition_schema()
     except Exception as error:
-        logger.warning(f"Factory executor feature schema upsert failed: {error}")
+        logger.warning(f"Factory executor definition schema upsert failed: {error}")
     if not (
         ocean.app.config.actions_processor.enabled
         and ocean.app.config.event_listener.should_run_actions

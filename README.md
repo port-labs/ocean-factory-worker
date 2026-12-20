@@ -83,15 +83,17 @@ Or: `docker build -t ocean-factory-worker . && docker run --env-file .env -p 800
 
 `installation_id` is the Ocean installation id (`OCEAN__INTEGRATION__IDENTIFIER`). Omit it when the org has exactly one factory-capable install. Stage differences go in `config` + instructions, not extra action names.
 
-## Factory executor feature schema
+## Factory executor definition schema
 
 On startup, `main.py` upserts the stage `settingsSchema` for this install:
 
 ```http
-POST /v1/integration/:integration_id/runtime-feature-schema/factory-executor/:identifier
+POST /v1/integrations/:integration_id/runtime-definition-schema/factory_executor/:identifier
 ```
 
-Body: `{"settingsSchema": …}` from `factory/runtime_feature_schema.py`. Uses the install’s Port API credentials. `:integration_id` is `OCEAN__INTEGRATION__IDENTIFIER`; `:identifier` is `ocean-factory-worker`.
+Body: `{"settingsSchema": …}` from `factory/runtime_definition_schema.py`. Uses the install’s Port API credentials. `:integration_id` is `OCEAN__INTEGRATION__IDENTIFIER`; `:identifier` is `ocean-factory-worker`.
+
+Port keys runtime definitions by `(integrationType, version)`; native S3 definitions take precedence over MongoDB definitions for the same key.
 
 ## Actions
 
