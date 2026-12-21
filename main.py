@@ -7,7 +7,9 @@ from port_ocean.core.ocean_types import ASYNC_GENERATOR_RESYNC_TYPE
 
 from actions.registry import register_action_executors
 from factory.catalog import catalog
-from factory.runtime_definition_schema import register_factory_executor_definition_schema
+from factory.runtime_definition_schema import (
+    register_factory_executor_definition_schema,
+)
 from integration import ObjectKind, SessionResourceConfig
 
 

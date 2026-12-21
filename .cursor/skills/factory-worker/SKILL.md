@@ -74,4 +74,4 @@ Swap `factory/catalog.py` for your vendor list APIs in `main.py` resync handlers
 4. Factory stage: `executor: external_worker`, `executor_settings: { "installation_id": "<installation id>", "config": { "model": "fast" } }`.
 5. MCP: read `docs/README.md` — execution identity and MCP are customer-configured.
 
-On startup, `main.py` upserts `settingsSchema` via `POST /v1/integrations/:integration_id/runtime-definition-schema/factory_executor/ocean-factory-worker` (see `factory/runtime_definition_schema.py`). Port keys definitions by `(integrationType, version)`; S3 native definitions take precedence over MongoDB.
+On startup, `main.py` upserts `settingsSchema` via `POST /v1/integrations/:integration_id/runtime-definition-schema/factory-executor/ocean-factory-worker` (see `factory/runtime_definition_schema.py`). Port keys definitions by `(integrationType, version)`; S3 native definitions take precedence over MongoDB.

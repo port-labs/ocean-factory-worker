@@ -49,7 +49,10 @@ async def test_authenticate_rejects_invalid_signature(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     secret = "top-secret"
-    payload = {"kind": ObjectKind.SESSION, "data": {"id": "sess_1", "status": "running"}}
+    payload = {
+        "kind": ObjectKind.SESSION,
+        "data": {"id": "sess_1", "status": "running"},
+    }
     ocean = MagicMock()
     ocean.integration_config = {"webhook_signing_secret": secret}
     monkeypatch.setattr(
@@ -57,10 +60,7 @@ async def test_authenticate_rejects_invalid_signature(
         ocean,
     )
     processor = _processor()
-    assert (
-        await processor.authenticate(payload, {"X-Signature": "not-valid"})
-        is False
-    )
+    assert await processor.authenticate(payload, {"X-Signature": "not-valid"}) is False
 
 
 @pytest.mark.asyncio
@@ -68,7 +68,10 @@ async def test_authenticate_accepts_valid_hmac_signature(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     secret = "top-secret"
-    payload = {"kind": ObjectKind.SESSION, "data": {"id": "sess_1", "status": "running"}}
+    payload = {
+        "kind": ObjectKind.SESSION,
+        "data": {"id": "sess_1", "status": "running"},
+    }
     signature = _webhook_signature_hex(secret, payload)
     ocean = MagicMock()
     ocean.integration_config = {"webhook_signing_secret": secret}
@@ -79,8 +82,6 @@ async def test_authenticate_accepts_valid_hmac_signature(
     processor = _processor()
     assert await processor.authenticate(payload, {"x-signature": signature}) is True
     assert (
-        await processor.authenticate(
-            payload, {"X-Signature": f"sha256={signature}"}
-        )
+        await processor.authenticate(payload, {"X-Signature": f"sha256={signature}"})
         is True
     )

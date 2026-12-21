@@ -40,7 +40,7 @@ def factory_executor_definition_schema_url(
     base = api_base_url.rstrip("/")
     return (
         f"{base}/integrations/{integration_id}/runtime-definition-schema/"
-        f"factory_executor/{FACTORY_EXECUTOR_DEFINITION_IDENTIFIER}"
+        f"factory-executor/{FACTORY_EXECUTOR_DEFINITION_IDENTIFIER}"
     )
 
 

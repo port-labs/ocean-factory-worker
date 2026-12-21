@@ -48,8 +48,6 @@ def example_worker_from_integration_config() -> ExampleWorker:
 
     config = ocean.integration_config
     return ExampleWorker(
-        session_base_url=str(
-            config.get("session_base_url") or "http://localhost:8000"
-        ),
+        session_base_url=str(config.get("session_base_url") or "http://localhost:8000"),
         mock_step_seconds=float(config.get("mock_step_seconds") or 0.5),
     )

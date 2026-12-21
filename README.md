@@ -88,7 +88,7 @@ Or: `docker build -t ocean-factory-worker . && docker run --env-file .env -p 800
 On startup, `main.py` upserts the stage `settingsSchema` for this install:
 
 ```http
-POST /v1/integrations/:integration_id/runtime-definition-schema/factory_executor/:identifier
+POST /v1/integrations/:integration_id/runtime-definition-schema/factory-executor/:identifier
 ```
 
 Body: `{"settingsSchema": …}` from `factory/runtime_definition_schema.py`. Uses the install’s Port API credentials. `:integration_id` is `OCEAN__INTEGRATION__IDENTIFIER`; `:identifier` is `ocean-factory-worker`.

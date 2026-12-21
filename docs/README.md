@@ -52,7 +52,7 @@ Port cannot complete steps 4–6 for you from the Ocean side alone; they require
 On `on_start`, the integration upserts stage validation schema to Port (integ-service):
 
 ```http
-POST /v1/integrations/:integration_id/runtime-definition-schema/factory_executor/:identifier
+POST /v1/integrations/:integration_id/runtime-definition-schema/factory-executor/:identifier
 ```
 
 Body: `{"settingsSchema": …}` defined in `factory/runtime_definition_schema.py`. Uses the same Port API auth as other calls from this install (`OCEAN__PORT__CLIENT_ID` / `SECRET`). **POST** upserts; do not use **PUT**. `:identifier` is `ocean-factory-worker`.
