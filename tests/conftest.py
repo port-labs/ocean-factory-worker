@@ -1,81 +1,77 @@
-from __future__ import annotations
-
+from collections.abc import Iterator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
+from port_ocean.context.ocean import ocean
+from port_ocean.core.models import WorkflowNodeRun
 
 from factory.catalog import catalog
-from factory.task import Task, parse_factory_task
+from factory.worker import get_worker
 
-REPORT_URL = "https://api.getport.io/v1/factory/work-items/PORT-1234-fix-login/report"
-PORT_API_AUTH_HEADER = "Bearer port-api-token"
+API_URL = "https://api.getport.io/v1"
+REPORT_URL = f"{API_URL}/factory/work-items/PORT-1234-fix-login/report"
 
 
-def sample_envelope(**overrides: Any) -> dict[str, Any]:
-    envelope: dict[str, Any] = {
+def task_envelope() -> dict[str, Any]:
+    return {
         "stage_run": "str_abc123",
-        "attempt": {"number": 1, "max": 3, "deadline": "2026-12-13T16:00:00Z"},
+        "attempt": {"number": 1, "max": 3},
         "work_item": {
             "identifier": "PORT-1234-fix-login",
             "title": "Login fails on SSO",
-            "description": "SSO redirect loops",
-            "source_url": "https://jira.example/browse/PORT-1234",
-            "requested_by": "dana@acme.com",
         },
         "line": "bugs",
         "stage": {
             "identifier": "fix",
             "title": "Fix",
             "instructions": "Open a PR that fixes SSO login",
-            "config": {"model": "fast", "playbook": "default"},
         },
-        "inputs": {"artifacts": {"repro_test": "tests/test_sso.py::test_login"}},
-        "expected_output": {
-            "properties": {"pr_url": {"type": "string", "format": "url"}},
-            "required": ["pr_url"],
-        },
-        "feedback": {},
-        "report": {
-            "url": REPORT_URL,
-            "heartbeat_seconds": 300,
-        },
-        "prompt": "Fix the SSO login loop and open a PR.",
+        "inputs": {},
+        "report": {"url": REPORT_URL, "heartbeat_seconds": 300},
     }
-    envelope.update(overrides)
-    return envelope
 
 
-def task_execution_properties(**envelope_overrides: Any) -> dict[str, Any]:
-    return {"task": sample_envelope(**envelope_overrides)}
+def start_properties(**properties: Any) -> dict[str, Any]:
+    return {"prompt": "Fix the SSO login loop", "task": task_envelope(), **properties}
 
 
-@pytest.fixture(autouse=True)
-def _reset_catalog() -> None:
-    catalog.reset()
-    yield
-    catalog.reset()
-
-
-@pytest.fixture(autouse=True)
-def _port_api_auth_for_reports(monkeypatch: pytest.MonkeyPatch) -> None:
-    port_client = MagicMock()
-    port_client.client = httpx.AsyncClient()
-    port_client.auth.api_url = "https://api.getport.io/v1"
-    port_client.auth.headers = AsyncMock(
-        return_value={"Authorization": PORT_API_AUTH_HEADER}
+def workflow_run(action: str, properties: dict[str, Any]) -> WorkflowNodeRun:
+    return WorkflowNodeRun.parse_obj(
+        {
+            "identifier": "run-1",
+            "status": "IN_PROGRESS",
+            "config": {
+                "type": "INTEGRATION_ACTION",
+                "installationId": "acme-agents",
+                "integrationProvider": "placeholder-name",
+                "integrationInvocationType": action,
+                "integrationActionExecutionProperties": properties,
+            },
+        }
     )
-    ocean = MagicMock()
-    ocean.port_client = port_client
-    monkeypatch.setattr("port_ocean.context.ocean.ocean", ocean)
 
 
-@pytest.fixture
-def envelope() -> dict[str, Any]:
-    return sample_envelope()
+@pytest.fixture(autouse=True)
+def app(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    """A fake Ocean app behind the ``ocean`` context every module imports."""
+    app = MagicMock()
+    app.config.integration.config = {
+        "session_base_url": "http://localhost:8000",
+        "agent_golden_path_identifier": None,
+        "webhook_signing_secret": None,
+    }
+    app.port_client.client = httpx.AsyncClient()
+    app.port_client.auth.api_url = API_URL
+    app.port_client.auth.headers = AsyncMock(
+        return_value={"Authorization": "Bearer port-api-token"}
+    )
+    app.port_client.update_run_started = AsyncMock()
+    app.port_client.report_run_completed = AsyncMock()
+    app.integration.register_raw = AsyncMock()
+    monkeypatch.setattr(ocean, "_app", app)
 
-
-@pytest.fixture
-def task(envelope: dict[str, Any]) -> Task:
-    return parse_factory_task({"task": envelope})
+    catalog.reset()
+    get_worker.cache_clear()
+    yield app

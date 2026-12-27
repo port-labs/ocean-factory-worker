@@ -1,95 +1,44 @@
-from typing import Any
+from dataclasses import asdict
 
-from loguru import logger
 from port_ocean.context.ocean import ocean
-from port_ocean.core.handlers.actions.action_input import AbstractActionInput
-from port_ocean.core.models import IntegrationRun, WorkflowNodeRun
-from port_ocean.exceptions.execution_manager import ActionExecutionError
-from pydantic import ConfigDict
+from port_ocean.core.handlers.actions.utils import get_run_access_token
+from port_ocean.core.models import IntegrationRun
 
 from actions.abstract_executor import AbstractFactoryExecutor
 from factory.catalog import catalog
-from factory.task import FactoryTaskParseError, parse_factory_task
-from integration import ObjectKind
-
-CREATING_STATUS_LABEL = "Creating session"
-SESSION_RUNNING_STATUS_LABEL = "Session running"
-SESSION_DISPATCHED_STATUS_LABEL = "Session dispatched"
-
-
-class StartInputs(AbstractActionInput):
-    """Factory task envelope wrapper (``.port/spec.json``)."""
-
-    model_config = ConfigDict(extra="allow")
-
-    task: dict[str, Any]
+from factory.inputs import StartInputs
+from factory.worker import get_worker
+from kinds import ObjectKind
 
 
 class StartExecutor(AbstractFactoryExecutor):
-    """Ocean analog of Devin ``create_session`` / Claude ``trigger_agent``.
-
-    Opens or continues a session, returns ``{dispatched, sessionId, url}`` immediately,
-    and finishes the factory try only via ``POST .../report``.
-    """
+    """Open or continue a session and return at once. The outcome is reported later."""
 
     ACTION_NAME = "start"
+    ACTION_DESCRIPTION = "Start or continue a factory agent session"
+    ACTION_INPUTS = StartInputs
 
     async def _get_partition_key(self, run: IntegrationRun) -> str | None:
-        task_payload = run.execution_properties.get("task")
-        if isinstance(task_payload, dict):
-            session = task_payload.get("session")
-            if isinstance(session, dict):
-                continue_id = session.get("continue")
-                if isinstance(continue_id, str) and continue_id:
-                    return continue_id
-        return None
+        return run.execution_properties.get("sessionId")
 
     async def execute(self, run: IntegrationRun) -> None:
-        try:
-            task = parse_factory_task(run.execution_properties)
-        except FactoryTaskParseError as error:
-            raise ActionExecutionError(str(error)) from error
+        inputs = StartInputs.from_execution_properties(run.execution_properties)
+        session = await get_worker().dispatch(inputs, get_run_access_token(run))
 
-        await ocean.port_client.post_run_log(
-            run,
-            f"Starting factory session for {task.work_item.identifier}",
-            status_label=CREATING_STATUS_LABEL,
-            should_raise=False,
-        )
-
-        worker = self.worker()
-        session = await worker.dispatch(task)
-        logger.info(
-            f"Dispatched factory session {session.id} for run {run.id}",
-            session_id=session.id,
-        )
-
-        extra_output = {
-            "dispatched": True,
-            "sessionId": session.id,
-            "url": session.url,
-        }
+        # The factory reads sessionId to link the stage run to its _agent_session.
         await ocean.port_client.update_run_started(
             run,
             session.url,
             session.id,
-            extra_output=extra_output,
-            status_label=SESSION_RUNNING_STATUS_LABEL,
+            extra_output={"sessionId": session.id, "url": session.url},
+            status_label="Session running",
         )
-
-        agent = catalog.agents.get(worker.agent_id)
-        if agent is not None:
-            await self.register_entity(ObjectKind.AGENT, agent.raw(), run)
-        record = catalog.get_session(session.id)
-        if record is not None:
-            await self.register_entity(ObjectKind.SESSION, record.raw(), run)
-
-        if isinstance(run, WorkflowNodeRun):
-            run.output.update(extra_output)
-
+        if agent := catalog.agents.get(session.agent_id):
+            await self.upsert_entity(ObjectKind.AGENT, asdict(agent))
+        await self.upsert_entity(ObjectKind.SESSION, asdict(session))
         await ocean.port_client.report_run_completed(
             run,
             True,
-            f"Dispatched factory session {session.id}: {session.url}",
-            status_label=SESSION_DISPATCHED_STATUS_LABEL,
+            f"Dispatched session {session.id}: {session.url}",
+            status_label="Session dispatched",
         )

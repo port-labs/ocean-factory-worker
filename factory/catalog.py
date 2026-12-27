@@ -1,24 +1,14 @@
-from __future__ import annotations
+"""In-memory agents, sessions and pull requests. Swap for your platform's APIs."""
 
-from dataclasses import dataclass, field
+import re
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from factory.pull_requests import sync_session_pull_requests
-
-PROVIDER = "external_worker"
 DEFAULT_AGENT_ID = "example-worker"
-
-
-def catalog_identifier(raw_id: str) -> str:
-    """Port `_agent` / `_agent_session` identifiers are ``<provider>:<platform id>``."""
-    if raw_id.startswith(f"{PROVIDER}:"):
-        return raw_id
-    return f"{PROVIDER}:{raw_id}"
-
-
-def _now() -> str:
-    return datetime.now(UTC).isoformat()
+GITHUB_PULL_REQUEST_URL = re.compile(
+    r"^https://github\.com/(?P<repository>[^/]+/[^/]+)/pull/(?P<number>\d+)"
+)
 
 
 @dataclass
@@ -26,23 +16,8 @@ class AgentRecord:
     id: str
     name: str
     model: str
-    prompt: str
+    instructions: str
     url: str
-    provider: str = PROVIDER
-
-    def raw(self) -> dict[str, Any]:
-        return {
-            "id": self.id,
-            "catalog_id": catalog_identifier(self.id),
-            "name": self.name,
-            "external_id": self.id,
-            "model": self.model,
-            "prompt": self.prompt,
-            "instructions": self.prompt,
-            "url": self.url,
-            "provider": self.provider,
-            "provider_status": "active",
-        }
 
 
 @dataclass
@@ -57,101 +32,77 @@ class SessionRecord:
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float = 0.0
-    created_at: str = field(default_factory=_now)
-    provider: str = PROVIDER
+    started_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     pull_request_urls: list[str] = field(default_factory=list)
-    factory_stage_run: str | None = None
-
-    def raw(self) -> dict[str, Any]:
-        artifacts: dict[str, Any] = {}
-        if self.pull_request_urls:
-            artifacts["pr_url"] = self.pull_request_urls[0]
-        return {
-            "id": self.id,
-            "catalog_id": catalog_identifier(self.id),
-            "title": self.title,
-            "url": self.url,
-            "agent_id": self.agent_id,
-            "agent_catalog_id": catalog_identifier(self.agent_id),
-            "external_id": self.id,
-            "model": self.model,
-            "prompt": self.prompt,
-            "status": self.status,
-            "provider_status": self.status,
-            "provider": self.provider,
-            "input_tokens": self.input_tokens,
-            "output_tokens": self.output_tokens,
-            "cost_usd": self.cost_usd,
-            "usage": {
-                "input_tokens": self.input_tokens,
-                "output_tokens": self.output_tokens,
-                "cost_usd": self.cost_usd,
-            },
-            "created_at": self.created_at,
-            "started_at": self.created_at,
-            "pull_request_urls": list(self.pull_request_urls),
-            "artifacts": artifacts,
-            "factory_stage_run": self.factory_stage_run,
-        }
 
 
 class Catalog:
-    """In-memory Agent / Agent Session store used by resync and actions.
-
-    Swap this for your vendor's list APIs in ``main.py`` resync handlers.
-    """
-
     def __init__(self) -> None:
-        self.agents: dict[str, AgentRecord] = {}
-        self.sessions: dict[str, SessionRecord] = {}
-        self.pull_requests: dict[str, dict[str, Any]] = {}
         self.reset()
 
     def reset(self) -> None:
-        self.agents = {}
-        self.sessions = {}
-        self.pull_requests = {}
-        self.ensure_agent(
-            AgentRecord(
+        self.agents = {
+            DEFAULT_AGENT_ID: AgentRecord(
                 id=DEFAULT_AGENT_ID,
                 name="Example factory worker",
                 model="mock",
-                prompt="You are a cookie-cutter Port factory worker. Replace this prompt.",
+                instructions="You are a Port factory worker. Replace these instructions.",
                 url="http://localhost:8000/agents/example-worker",
             )
+        }
+        self.sessions: dict[str, SessionRecord] = {}
+        self.pull_requests: dict[str, dict[str, Any]] = {}
+
+    def add_pull_request(
+        self, session: SessionRecord, pull_request: dict[str, Any]
+    ) -> None:
+        """Track a pull request a session opened.
+
+        Needs ``url``. ``title``, ``provider_status``, ``source_branch``,
+        ``target_branch`` and ``created_at`` are optional.
+        """
+        url = pull_request["url"]
+        match = GITHUB_PULL_REQUEST_URL.match(url)
+        if match is None:
+            return
+        repository, number = match["repository"], int(match["number"])
+        catalog_id = f"github:{repository}#{number}"
+        known = self.pull_requests.get(
+            catalog_id, {"title": f"PR #{number}", "provider_status": "open"}
         )
+        self.pull_requests[catalog_id] = {
+            **known,
+            **pull_request,
+            "catalog_id": catalog_id,
+            "provider": "github",
+            "repository": repository,
+            "number": number,
+        }
+        if url not in session.pull_request_urls:
+            session.pull_request_urls.append(url)
 
-    def ensure_agent(self, agent: AgentRecord) -> AgentRecord:
-        self.agents[agent.id] = agent
-        return agent
-
-    def upsert_session(self, session: SessionRecord) -> SessionRecord:
-        self.sessions[session.id] = session
+    def apply_vendor_session(self, row: dict[str, Any]) -> SessionRecord | None:
+        """Copy live status from your platform's session payload onto the record."""
+        session = self.sessions.get(row["id"])
+        if session is None:
+            return None
+        usage = row.get("usage", {})
+        session.status = row.get("status", session.status)
+        session.input_tokens = usage.get("input_tokens", session.input_tokens)
+        session.output_tokens = usage.get("output_tokens", session.output_tokens)
+        session.cost_usd = usage.get("cost_usd", session.cost_usd)
+        for pull_request in row.get("pull_requests", []):
+            self.add_pull_request(session, pull_request)
         return session
 
-    def get_session(self, session_id: str) -> SessionRecord | None:
-        return self.sessions.get(session_id)
-
     def list_agents(self) -> list[dict[str, Any]]:
-        return [agent.raw() for agent in self.agents.values()]
+        return [asdict(agent) for agent in self.agents.values()]
 
     def list_sessions(self) -> list[dict[str, Any]]:
-        return [session.raw() for session in self.sessions.values()]
+        return [asdict(session) for session in self.sessions.values()]
 
     def list_pull_requests(self) -> list[dict[str, Any]]:
         return list(self.pull_requests.values())
-
-    def apply_vendor_session_pull_requests(
-        self, session_id: str, vendor_row: dict[str, Any]
-    ) -> list[dict[str, Any]]:
-        session = self.sessions.get(session_id)
-        if session is None:
-            return []
-        return sync_session_pull_requests(
-            self.pull_requests,
-            session.pull_request_urls,
-            vendor_row,
-        )
 
 
 catalog = Catalog()

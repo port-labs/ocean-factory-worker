@@ -1,77 +1,62 @@
+import uuid
+from dataclasses import asdict
 from typing import Any
 
-from loguru import logger
+from port_ocean.config.base import SchemaFormat, formatted_field
 from port_ocean.context.ocean import ocean
 from port_ocean.core.handlers.actions.action_input import AbstractActionInput
 from port_ocean.core.models import IntegrationRun, WorkflowNodeRun
-from port_ocean.exceptions.execution_manager import ActionExecutionError
-from pydantic import ConfigDict, Field
+from pydantic import Field
 
 from actions.abstract_executor import AbstractFactoryExecutor
-from factory.catalog import catalog
-from factory.golden_path import provision_agent
-from integration import ObjectKind
-
-CREATING_STATUS_LABEL = "Creating agent"
-CREATE_FAILED_STATUS_LABEL = "Creation failed"
-AGENT_CREATED_STATUS_LABEL = "Agent created"
+from factory.catalog import AgentRecord, catalog
+from factory.golden_path import run_agent_golden_path
+from kinds import ObjectKind
 
 
 class CreateInputs(AbstractActionInput):
-    model_config = ConfigDict(strict=True)
-
-    name: str = Field(min_length=1)
-    model: str = Field(min_length=1)
-    instructions: str | None = None
-    config: dict[str, Any] = Field(default_factory=dict)
+    name: str = Field(min_length=1, title="Name")
+    model: str = Field(min_length=1, title="Model")
+    instructions: str | None = Field(None, title="Instructions")
+    config: dict[str, Any] = formatted_field(
+        SchemaFormat.JQ_OBJECT,
+        default_factory=dict,
+        title="Additional configuration",
+        description="Extra properties for the golden path action",
+    )
 
 
 class CreateExecutor(AbstractFactoryExecutor):
-    """Create a factory agent (Claude ``create_agent`` / Cursor ``create_agent`` shape).
-
-    Provisions through the install's Port golden-path self-service action when
-    ``agentGoldenPathIdentifier`` is configured; otherwise uses a local mock id.
-    """
+    """Create an agent that a stage can select with its ``agentId`` setting."""
 
     ACTION_NAME = "create"
+    ACTION_DESCRIPTION = (
+        "Create a factory agent, through your Port golden path when configured"
+    )
+    ACTION_INPUTS = CreateInputs
 
     async def execute(self, run: IntegrationRun) -> None:
         inputs = CreateInputs.from_execution_properties(run.execution_properties)
-        worker = self.worker()
-
-        await ocean.port_client.post_run_log(
-            run,
-            f"Creating factory agent '{inputs.name}' with model {inputs.model}",
-            status_label=CREATING_STATUS_LABEL,
-            should_raise=False,
-        )
-
-        try:
-            record = await provision_agent(
-                name=inputs.name,
-                model=inputs.model,
-                instructions=inputs.instructions,
-                config=inputs.config,
-                session_base_url=worker.session_base_url,
+        if golden_path := ocean.integration_config["agent_golden_path_identifier"]:
+            agent_id = await run_agent_golden_path(
+                golden_path,
+                {**inputs.model_dump(exclude={"config"}), **inputs.config},
             )
-        except Exception as error:
-            raise ActionExecutionError(
-                f"Failed to create agent: {error}",
-                status_label=CREATE_FAILED_STATUS_LABEL,
-            ) from error
+        else:
+            agent_id = f"agent_{uuid.uuid4().hex[:12]}"
 
-        catalog.ensure_agent(record)
-        logger.info(f"Created factory agent {record.id} for run {run.id}")
-
-        await self.register_entity(ObjectKind.AGENT, record.raw(), run)
+        agent = AgentRecord(
+            id=agent_id,
+            name=inputs.name,
+            model=inputs.model,
+            instructions=inputs.instructions or inputs.name,
+            url=f"{ocean.integration_config['session_base_url']}/agents/{agent_id}",
+        )
+        catalog.agents[agent_id] = agent
+        await self.upsert_entity(ObjectKind.AGENT, asdict(agent))
 
         if isinstance(run, WorkflowNodeRun):
-            run.output["agentId"] = record.id
-            run.output["url"] = record.url
-
+            run.output.update(agentId=agent.id, url=agent.url)
         await ocean.port_client.report_run_completed(
-            run,
-            True,
-            f"Created agent {record.id}",
-            status_label=AGENT_CREATED_STATUS_LABEL,
+            run, True, f"Created agent {agent.id}", status_label="Agent created"
         )

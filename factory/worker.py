@@ -1,53 +1,72 @@
-from __future__ import annotations
+"""Your agent goes here: implement start() and run()."""
 
+import asyncio
 import uuid
+from functools import cache
 
-from factory.catalog import catalog
-from factory.executor import FactoryExecutor
-from factory.task import Session, Task
+from port_ocean.context.ocean import ocean
 
-# ---------------------------------------------------------------------------
-# Customer file: implement start() (and optionally run()) for your agent.
-# Keep Ocean action executors and factory.report() as they are.
-# ---------------------------------------------------------------------------
+from factory.catalog import SessionRecord, catalog
+from factory.client import Report, report_work_item
+from factory.inputs import StartInputs
+from factory.session_runner import SessionRunner
 
-
-class ExampleWorker(FactoryExecutor):
-    """Cookie-cutter worker. ``start`` returns a Session; ``run`` is the agent loop.
-
-    ``run`` defaults to a deterministic mock (no paid LLM). Replace ``run`` with
-    your model / CI / script. Finish only via ``await task.report(outcome=...)``.
-    """
-
-    async def start(self, task: Task) -> Session:
-        stage_config = task.stage.config
-        model_value = stage_config.get("model")
-        model = str(model_value) if model_value else "mock"
-        continue_id = task.continue_session_id
-        if continue_id:
-            existing = catalog.get_session(continue_id)
-            if existing is not None:
-                existing.status = "running"
-                existing.prompt = task.prompt or existing.prompt
-                catalog.upsert_session(existing)
-                return Session(id=existing.id, url=existing.url)
-
-        session_id = f"sess_{uuid.uuid4().hex[:12]}"
-        title = task.work_item.title or task.work_item.identifier
-        record = self.remember_session(
-            session_id=session_id,
-            title=title,
-            model=model,
-            prompt=task.prompt or task.stage.instructions or title,
-        )
-        return Session(id=record.id, url=record.url)
+MOCK_PULL_REQUEST_URL = "https://github.com/example/repo/pull/1"
 
 
-def example_worker_from_integration_config() -> ExampleWorker:
-    from port_ocean.context.ocean import ocean
+class ExampleWorker(SessionRunner):
+    def __init__(self, session_base_url: str, mock_step_seconds: float = 0.5) -> None:
+        super().__init__()
+        self.session_base_url = session_base_url
+        self.mock_step_seconds = mock_step_seconds
 
-    config = ocean.integration_config
-    return ExampleWorker(
-        session_base_url=str(config.get("session_base_url") or "http://localhost:8000"),
-        mock_step_seconds=float(config.get("mock_step_seconds") or 0.5),
-    )
+    async def start(self, inputs: StartInputs, port_token: str | None) -> SessionRecord:
+        """Open a session, or continue ``inputs.sessionId``. Return in seconds.
+
+        Call your platform here with ``inputs.apiToken``, and give ``port_token``
+        (the stage's execution identity) to the agent as its Port MCP token.
+        """
+        session = catalog.sessions.get(inputs.sessionId) if inputs.sessionId else None
+        if session is None:
+            session_id = f"sess_{uuid.uuid4().hex[:12]}"
+            session = SessionRecord(
+                id=session_id,
+                title=(
+                    inputs.task.work_item.title if inputs.task else inputs.prompt[:80]
+                ),
+                url=f"{self.session_base_url}/sessions/{session_id}",
+                agent_id=inputs.agentId,
+                model=inputs.model,
+                prompt=inputs.prompt,
+            )
+            catalog.sessions[session_id] = session
+        session.prompt = inputs.prompt
+        session.status = "running"
+        return session
+
+    async def run(self, inputs: StartInputs, session: SessionRecord) -> None:
+        """The agent loop, mocked so it needs no LLM. A try ends only by reporting."""
+        await asyncio.sleep(self.mock_step_seconds)
+        session.input_tokens, session.output_tokens = 12, 4
+        catalog.add_pull_request(session, {"url": MOCK_PULL_REQUEST_URL})
+        if inputs.task:
+            await report_work_item(
+                inputs.task,
+                session,
+                Report(
+                    outcome="success",
+                    artifacts={"pr_url": MOCK_PULL_REQUEST_URL},
+                    usage={
+                        "input_tokens": session.input_tokens,
+                        "output_tokens": session.output_tokens,
+                        "cost_usd": session.cost_usd,
+                    },
+                ),
+            )
+        session.status = "ended"
+
+
+@cache
+def get_worker() -> ExampleWorker:
+    """One per process, so abort sees the sessions that start opened."""
+    return ExampleWorker(ocean.integration_config["session_base_url"])
