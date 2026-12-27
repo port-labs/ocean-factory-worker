@@ -1,0 +1,33 @@
+**/.git
+**/.gitignore
+.github
+.cursor
+
+# Local environments and secrets
+**/.env
+**/.env.*
+**/.venv
+**/venv
+
+# Caches and build output
+**/__pycache__
+**/*.py[cod]
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+**/build
+**/dist
+**/htmlcov
+**/.coverage
+
+# Not needed at runtime
+**/*.md
+.dockerignore
+.yamllint
+Dockerfile
+Makefile
+docs
+ruff.toml
+tests
+.python-version
+poetry.toml

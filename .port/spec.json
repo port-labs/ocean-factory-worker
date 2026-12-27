@@ -1,0 +1,56 @@
+{
+  "title": "Ocean factory worker",
+  "description": "Run Port software factory stages on your own agent platform, and sync its agents, sessions and pull requests to Port.",
+  "icon": "AI",
+  "docs": "https://docs.port.io/factory-lines/build-factory-lines/overview",
+  "defaultInstallationId": "ocean-factory-worker",
+  "formMappingEnabled": true,
+  "features": [
+    {
+      "type": "exporter",
+      "section": "AI Agents",
+      "resources": [
+        {
+          "kind": "agent"
+        },
+        {
+          "kind": "session"
+        },
+        {
+          "kind": "pull_request"
+        }
+      ]
+    }
+  ],
+  "saas": {
+    "enabled": false,
+    "liveEvents": {
+      "enabled": false
+    }
+  },
+  "configurations": [
+    {
+      "name": "sessionBaseUrl",
+      "type": "url",
+      "required": false,
+      "sensitive": false,
+      "default": "http://localhost:8000",
+      "description": "Public URL prefix for session and agent links, for example https://agents.example.com."
+    },
+    {
+      "name": "agentGoldenPathIdentifier",
+      "type": "string",
+      "required": false,
+      "sensitive": false,
+      "description": "Port self-service action that the create action runs to provision an agent. It needs a synchronized webhook backend that answers with {\"agentId\": ...}."
+    },
+    {
+      "name": "webhookSigningSecret",
+      "type": "string",
+      "required": false,
+      "sensitive": true,
+      "description": "Secret your agent platform signs webhooks with (HMAC-SHA256 of the body, in the x-signature header). Webhooks are rejected while it is unset."
+    }
+  ],
+  "actionsProcessingEnabled": true
+}
