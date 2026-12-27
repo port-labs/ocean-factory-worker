@@ -33,7 +33,7 @@ Reporting rules:
 - Only a report with an `outcome` ends the try: `success`, `failed`, `needs_info` or `changes_requested`. Port rejects other fields and values, including usage and cost.
 - `inputs.task` is `None` when the action runs outside a factory, so there is nothing to report.
 - The runner sends progress reports, terminates the session once the try is closed, and reports `failed` with `retry=True` if `run()` raises.
-- `CheckpointFailed` means the try is still open: fix the artifacts and report again.
+- `CheckpointFailed` means the try is still open: catch it in `run()`, fix the artifacts and report again. Uncaught, it ends the try as `failed` and Port can retry with its message as feedback.
 - `abort()` must not report. The factory has already closed the try.
 
 ## 2. Add a stage setting: `factory/inputs.py`
