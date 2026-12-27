@@ -26,7 +26,6 @@
 .yamllint
 Dockerfile
 Makefile
-changelog
 docs
 ruff.toml
 tests

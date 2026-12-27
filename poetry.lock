@@ -1169,21 +1169,6 @@ files = [
 ]
 
 [[package]]
-name = "incremental"
-version = "24.11.0"
-description = "A CalVer version manager that supports the future."
-optional = false
-python-versions = ">=3.8"
-groups = ["dev"]
-files = [
-    {file = "incremental-24.11.0-py3-none-any.whl", hash = "sha256:a34450716b1c4341fe6676a0598e88a39e04189f4dce5dc96f656e040baa10b3"},
-    {file = "incremental-24.11.0.tar.gz", hash = "sha256:87d3480dbb083c1d736222511a8cf380012a8176c2456d01ef483242abbbcf8c"},
-]
-
-[package.dependencies]
-packaging = ">=17.0"
-
-[[package]]
 name = "iniconfig"
 version = "2.3.1"
 description = "brain-dead simple config-ini parsing"
@@ -1201,7 +1186,7 @@ version = "3.1.6"
 description = "A very fast and expressive template engine."
 optional = false
 python-versions = ">=3.7"
-groups = ["main", "dev"]
+groups = ["main"]
 files = [
     {file = "jinja2-3.1.6-py3-none-any.whl", hash = "sha256:85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67"},
     {file = "jinja2-3.1.6.tar.gz", hash = "sha256:0137fb05990d35f1275a587e9aee6d56da821fc83491a0fb838183be43f66d6d"},
@@ -1545,7 +1530,7 @@ version = "3.0.4"
 description = "Safely add untrusted strings to HTML/XML markup."
 optional = false
 python-versions = ">=3.9"
-groups = ["main", "dev"]
+groups = ["main"]
 files = [
     {file = "markupsafe-3.0.4-cp310-cp310-macosx_10_9_x86_64.whl", hash = "sha256:dd8ea6ebee7aedbf7c749fa80521d9ccf1ba473e0d1e14805caafbaad281c889"},
     {file = "markupsafe-3.0.4-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:dff05cb7016dff1e9fd68f4122c127b65dfc59de5306cfb7ad92f956f230bee2"},
@@ -2759,26 +2744,6 @@ files = [
 ]
 
 [[package]]
-name = "towncrier"
-version = "23.11.0"
-description = "Building newsfiles for your project."
-optional = false
-python-versions = ">=3.8"
-groups = ["dev"]
-files = [
-    {file = "towncrier-23.11.0-py3-none-any.whl", hash = "sha256:2e519ca619426d189e3c98c99558fe8be50c9ced13ea1fc20a4a353a95d2ded7"},
-    {file = "towncrier-23.11.0.tar.gz", hash = "sha256:13937c247e3f8ae20ac44d895cf5f96a60ad46cfdcc1671759530d7837d9ee5d"},
-]
-
-[package.dependencies]
-click = "*"
-incremental = "*"
-jinja2 = "*"
-
-[package.extras]
-dev = ["furo", "packaging", "sphinx (>=5)", "twisted"]
-
-[[package]]
 name = "types-pyyaml"
 version = "6.0.12.20261226"
 description = "Typing stubs for PyYAML"
@@ -2941,4 +2906,4 @@ dev = ["doc8", "flake8", "flake8-import-order", "rstcheck[sphinx]", "ruff", "sph
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.12"
-content-hash = "cfebf875892d75922c99bb916649c715b876cbbd92335c7774fdf4ab72e58e14"
+content-hash = "95d54a94336c37c45f6239c9bcfc17129b568c3c32f5b935fc058f72d08742a9"
