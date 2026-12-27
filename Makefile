@@ -22,8 +22,9 @@ lint/fix:
 test:
 	poetry run pytest
 
+# Ocean reads its configuration from the environment, so load .env first.
 run:
-	poetry run ocean sail
+	@set -a; if [ -f .env ]; then . ./.env; fi; set +a; poetry run ocean sail
 
 # Writes what Port receives at startup to build/definitions. `ocean definitions export`
 # exits 0 even when the integration fails to load, so check that each definition exists.

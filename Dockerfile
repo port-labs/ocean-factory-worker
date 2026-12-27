@@ -29,7 +29,8 @@ COPY . /app
 COPY --from=builder /app/.venv /app/.venv
 RUN ln -s /app/.venv/bin/ocean /usr/bin/ocean && chmod -R a+rX /app
 
-USER ocean
+# Numeric, so Kubernetes can enforce runAsNonRoot.
+USER 1001
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
