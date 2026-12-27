@@ -27,6 +27,8 @@
 Dockerfile
 Makefile
 docs
+examples
+docker-compose.yml
 ruff.toml
 tests
 .python-version

@@ -1,0 +1,9 @@
+services:
+  factory-worker:
+    build: .
+    image: ${IMAGE:-ocean-factory-worker}
+    env_file: .env
+    ports:
+      - "8000:8000"
+    # Keep one replica: sessions live in memory.
+    restart: unless-stopped

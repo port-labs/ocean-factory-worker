@@ -10,6 +10,8 @@ Fork it, connect your platform in one file, and deploy:
 
 It ships with a mock agent, so you can run the whole flow before you write any code or pay for an LLM.
 
+> **Start here: [example factory line and step-by-step guide](examples/factory-line/README.md).** Run the integration on Docker, create a factory line that uses it, and take a work item from start to approval.
+
 ## How it works
 
 ```mermaid
@@ -50,29 +52,17 @@ The catalog now has an agent named **Example factory worker** (`external_worker:
 
 ## Configure a factory stage
 
+A stage runs on this integration when its `executor` is `external_worker`. The [example factory line](examples/factory-line/line.json) has two such stages:
+
 ```json
-{
-  "identifier": "fix",
-  "executor": "external_worker",
-  "executor_settings": {
-    "installation_id": "acme-agents",
-    "config": {
-      "agentId": "example-worker",
-      "model": "fast",
-      "apiToken": "MY_AGENT_PLATFORM_TOKEN"
-    }
-  },
-  "instructions": "Open a pull request that fixes the bug.",
-  "checkpoints": [
-    {
-      "identifier": "fix_outputs",
-      "type": "schema",
-      "schema": {
-        "properties": { "pr_url": { "type": "string", "format": "url" } },
-        "required": ["pr_url"]
-      }
-    }
-  ]
+"executor": "external_worker",
+"executor_settings": {
+  "installation_id": "acme-agents",
+  "config": {
+    "agentId": "example-worker",
+    "model": "fast",
+    "apiToken": "MY_AGENT_PLATFORM_TOKEN"
+  }
 }
 ```
 
@@ -168,11 +158,13 @@ The last three are declared in [`.port/spec.json`](.port/spec.json). Add your pl
 
 Every push to `main` publishes `ghcr.io/<owner>/<repository>` for `linux/amd64` and `linux/arm64`, tagged `latest`, `sha-<commit>`, and the version in `pyproject.toml` the first time it appears. This needs no secrets beyond the workflow's `GITHUB_TOKEN`. If the package is private, give your cluster an image pull secret.
 
-**Docker**
+**Docker**, with [`docker-compose.yml`](docker-compose.yml) and your `.env`:
 
 ```bash
-docker run --env-file .env -p 8000:8000 ghcr.io/<owner>/<repository>:latest
+IMAGE=ghcr.io/<owner>/<repository>:latest docker compose up -d --no-build --pull always
 ```
+
+The [guide](examples/factory-line/README.md#2-run-the-integration) also covers building the image yourself and running it without Compose.
 
 **Kubernetes**, with [Port's Helm chart](https://github.com/port-labs/helm-charts/tree/main/charts/port-ocean):
 
@@ -223,6 +215,7 @@ actions/                   The create, start and abort actions.
 integration.py             Registers the actions and the factory executor.
 main.py                    Resync handlers and the webhook route.
 .port/                     Integration spec and the mapping to Port's blueprints.
+examples/factory-line/     Example factory line and the guide to run it.
 ```
 
 ## Development

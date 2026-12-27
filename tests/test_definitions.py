@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +50,14 @@ def test_factory_executor_contract() -> None:
     }
     assert settings["apiToken"]["sensitive"] is True
     assert start_inputs["properties"]["apiToken"]["sensitive"] is True
+
+
+def test_example_factory_line_uses_real_stage_settings() -> None:
+    line = json.loads((ROOT / "examples/factory-line/line.json").read_text())
+    settings = _definitions()["factory-executor"]["settingsSchema"]["properties"]
+
+    for stage in line["stages"]:
+        assert set(stage["executor_settings"]["config"]) <= set(settings)
 
 
 def test_spec_configuration_loads_and_leaves_actions_to_the_code() -> None:
