@@ -1,12 +1,9 @@
-## 0.1.0 (2026-12-27)
+# Changelog
 
-### Features
+## 0.1.0
 
-- Cookie-cutter Port Software Factory executor on the Ocean 1.0.0 Factory Executor SDK.
-- Actions `create`, `start` and `abort`, published to Port with the factory executor
-  definition on startup.
+- Run Port software factory stages on your own agent platform, on the Ocean 1.0.0 Factory Executor SDK.
+- `start`, `abort` and `create` actions, with optional agent creation through a self-service action.
 - Stage settings `agentId`, `model` and the sensitive `apiToken`.
-- Kinds `agent`, `session` and `pull_request` mapped onto `_agent`, `_agent_session`
-  and `_pull_request`.
-- Progress and outcome reports to the factory, and polling and webhook live-status examples.
-- Deterministic mock agent, so CI and local runs need no paid LLM.
+- Agents, sessions and pull requests in the Port catalog, with live status from resyncs or webhooks.
+- Mock agent, so tests and local runs need no paid LLM.
