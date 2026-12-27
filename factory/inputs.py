@@ -16,7 +16,7 @@ class StageSettings(BaseModel):
     apiToken: str | None = sensitive_field(
         default=None,
         title="Agent API token",
-        description="Organization secret holding the token for your agent platform",
+        description="Token for your agent platform",
     )
 
 
