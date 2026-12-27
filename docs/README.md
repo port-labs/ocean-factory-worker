@@ -1,66 +1,38 @@
-# Factory worker integration docs
+# MCP and execution identity
 
-## MCP and execution identity
-
-Port connects your agent to **Port MCP** and **GitHub MCP** (or other MCP servers) using the **execution identity** of whoever triggered the factory stage — not the Ocean installation’s org token. Port does not auto-wire MCP for customers; you configure both sides.
-
-### How it fits together
+Your agent reaches Port MCP, and GitHub MCP through Port, as the **execution identity** of the factory stage. It should not use the installation's org credentials for that. Port does not wire MCP into your agent; you configure both sides.
 
 ```mermaid
 sequenceDiagram
   participant Port as Port factory
-  participant Ocean as Ocean integration (external worker)
-  participant Agent as Your agent runtime
+  participant Ocean as This integration
+  participant Agent as Your agent
   participant MCP as Port MCP / GitHub MCP
 
-  Port->>Ocean: start (factory task envelope + execution_identity)
-  Ocean->>Agent: start session (you implement)
-  Note over Agent: Agent receives MCP URL + bearer<br/>scoped to execution identity
-  Agent->>MCP: tool calls as the actor / service account
-  Agent->>Port: POST .../report (Ocean install API credentials)
+  Port->>Ocean: start (prompt, settings, task, encrypted identity token)
+  Ocean->>Agent: start session with the decrypted token
+  Agent->>MCP: tool calls as the execution identity
+  Ocean->>Port: report progress and outcome (installation credentials)
 ```
 
-Three separate credentials:
-
-| Credential | Used for | Who configures it |
+| Credential | Used for | Where it comes from |
 | --- | --- | --- |
-| Ocean install (`OCEAN__PORT__CLIENT_ID` / `SECRET`) | Claim action runs, upsert catalog entities, and `POST /v1/factory/work-items/:work_item_id/report` (built from the install API base + `task.work_item.identifier`; `task.report.url` is metadata only) | You, in the cluster / `.env` |
-| **Execution identity** (optional service account on the stage) | Mint a short-lived Port API token for the **agent** to call Port MCP / GitHub MCP (not for factory reports in this worker) | You, on the factory stage `executor_settings.execution_identity` |
+| Installation (`OCEAN__PORT__CLIENT_ID` / `SECRET`) | Claiming runs, catalog upserts, factory reports | Your deployment |
+| Execution identity token | Your agent's MCP calls | `executor_settings.execution_identity` on the stage |
+| `apiToken` stage setting | Your agent platform's API | `executor_settings.config` on the stage |
 
-Use the Ocean install credentials for factory reports inside this integration. Do not use that same org token as the agent’s MCP bearer when you configure execution identity for MCP. Devin and Claude managed-agents inject `MCP_PORT_TOKEN` from the workflow node’s execution identity; custom `external_worker` installs should follow the same pattern when you add MCP to your agent.
+`StartExecutor` reads the identity token with `get_run_access_token(run)` and passes it to your worker's `start()` as `port_token`. It is `None` when the stage has no execution identity. The `actor` and `service_account` identity types are allowed (`ACTION_EXECUTION_IDENTITIES`).
 
-### What you must configure
+## Set it up
 
-1. **Ocean integration** — Self-hosted install with `OCEAN__ACTIONS_PROCESSOR__ENABLED=true`, `OCEAN__INTEGRATION__IDENTIFIER` matching the factory stage `installation_id`, and resync mapping for `_agent` / `_agent_session` (see `.port/resources/port-app-config.yml`).
+1. Deploy the integration with `OCEAN__ACTIONS_PROCESSOR__ENABLED=true` and an `OCEAN__INTEGRATION__IDENTIFIER` that matches the stage's `installation_id`.
+2. To run the agent as a service account, create one in Port with the smallest scopes it needs and set it as the stage's `execution_identity`.
+3. Enable Port MCP for your org and let that identity use it: `https://mcp.eu.port.io` (EU) or `https://mcp.us.port.io` (US).
+4. Authorize Port's GitHub integration for the same identity. The agent gets GitHub through Port MCP, so the installation needs no GitHub token.
+5. In `start()`, pass the MCP server URL and `port_token` to your agent. The mock worker does not call MCP.
+6. Optionally, set `agentGoldenPathIdentifier` to a self-service action that provisions an agent and returns `agentId` in its run output.
 
-2. **Factory stage** — `executor: external_worker`, `executor_settings.installation_id`, optional `config` (validated against your definition schema `settingsSchema`), and optional `execution_identity` referencing a Port service account.
+## Related
 
-3. **Execution identity service account** — Create in Port with the minimum scopes your agent needs (catalog read, GitHub via Port’s GitHub MCP integration, etc.). Assign it on the stage when you want the agent to act as that principal.
-
-4. **Port MCP** — Enable Port MCP for the org and ensure the service account (or user, for actor identity) may use it. EU: `https://mcp.eu.port.io`, US: `https://mcp.us.port.io` (see Port docs for your region).
-
-5. **GitHub MCP** — Install and authorize Port’s GitHub integration / MCP for the same execution identity your agent will use. The agent receives GitHub MCP through Port; you do not paste a PAT into the Ocean install.
-
-6. **Your agent runtime** — Pass MCP server URLs and the **minted** bearer into the agent (env, `mcpServers`, or vendor-specific secrets). The cookie-cutter mock does not call MCP; copy `integrations/devin/actions/port_mcp_utils.py` or Cursor/Claude `enablePortMcp` behavior when you implement a real agent.
-
-7. **Golden path for `create`** — Optional `agentGoldenPathIdentifier` on the install points at a self-service action that provisions an agent and returns `agentId` in the run output. Wire that action to your real provisioning flow.
-
-Port cannot complete steps 4–6 for you from the Ocean side alone; they require org-level MCP and GitHub setup plus explicit injection into the agent process.
-
-### Factory executor definition schema
-
-On `on_start`, the integration upserts stage validation schema to Port (integ-service):
-
-```http
-POST /v1/integrations/:integration_id/runtime-definition-schema/factory-executor/:identifier
-```
-
-Body: `{"settingsSchema": …}` defined in `factory/runtime_definition_schema.py`. Uses the same Port API auth as other calls from this install (`OCEAN__PORT__CLIENT_ID` / `SECRET`). **POST** upserts; do not use **PUT**. `:identifier` is `ocean-factory-worker`.
-
-Port keys runtime definitions by `(integrationType, version)`; native S3 definitions take precedence over MongoDB definitions for the same key.
-
-### Related material
-
-- Port proposal: [custom factory executors](https://github.com/port-labs/Port/pull/25529)
-- Live status: `factory/examples/polling_live_status.py` (default) and `factory/examples/webhook_live_status.py` (optional)
-- Cookie-cutter skill: `.cursor/skills/factory-worker/SKILL.md`
+- [Port Ocean](https://github.com/port-labs/ocean), which defines `FactoryExecutor` and syncs it to Port
+- [Factory worker skill](../.cursor/skills/factory-worker/SKILL.md)

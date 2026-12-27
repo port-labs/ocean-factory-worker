@@ -1,31 +1,11 @@
 # Contributing
 
-## Running locally
-
 ```bash
 make install
-cp .env.example .env
-# fill in OCEAN__PORT__CLIENT_ID, OCEAN__PORT__CLIENT_SECRET
-make run
-```
-
-Unit tests mock HTTP and do not need Port credentials:
-
-```bash
 make test
+make lint
 ```
 
-## Layout
+Tests mock Port and need no credentials. To run the integration against Port, see [README.md](README.md#run-it), which also lists what each file is for.
 
-| Path | Role |
-|------|------|
-| `factory/worker.py` | Customer file: implement `start()` (and optionally `run()`) |
-| `factory/executor.py` | Dispatch-and-return, internal progress reports, abort |
-| `factory/client.py` | Customer report subset + Port API auth |
-| `actions/` | Ocean `AbstractExecutor`s, same shape as Devin / Claude |
-| `.port/spec.json` | Kinds + `create` / `start` / `abort` actions |
-| `factory/runtime_definition_schema.py` | Executor `settingsSchema` registered on startup |
-| `.port/resources/port-app-config.yml` | Map onto `_agent` / `_agent_session` / `_pull_request` |
-
-Do not add a second finish path. The Ocean action return is `{dispatched, session}`;
-the factory try closes only via `task.report(outcome=...)`.
+Keep one way to finish a try: a factory report with an `outcome`. Completing the `start` run only means the session was dispatched.
