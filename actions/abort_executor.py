@@ -1,14 +1,11 @@
-from dataclasses import asdict
-
 from port_ocean.context.ocean import ocean
 from port_ocean.core.handlers.actions.action_input import AbstractActionInput
 from port_ocean.core.models import IntegrationRun
 from pydantic import Field
 
 from actions.abstract_executor import AbstractFactoryExecutor
-from factory.catalog import catalog
+from factory.catalog import catalog, publish_session
 from factory.worker import get_worker
-from kinds import ObjectKind
 
 
 class AbortInputs(AbstractActionInput):
@@ -16,10 +13,10 @@ class AbortInputs(AbstractActionInput):
 
 
 class AbortExecutor(AbstractFactoryExecutor):
-    """The factory's cancel action."""
+    """The factory's cancel action, run after it cancels a try or takes it over."""
 
     ACTION_NAME = "abort"
-    ACTION_DESCRIPTION = "Cancel a live factory agent session"
+    ACTION_DESCRIPTION = "Stop a factory agent session"
     ACTION_INPUTS = AbortInputs
 
     async def execute(self, run: IntegrationRun) -> None:
@@ -27,16 +24,16 @@ class AbortExecutor(AbstractFactoryExecutor):
             run.execution_properties
         ).sessionId
 
-        aborted = await get_worker().abort(session_id)
+        was_running = await get_worker().abort(session_id)
         if session := catalog.sessions.get(session_id):
-            await self.upsert_entity(ObjectKind.SESSION, asdict(session))
+            await publish_session(session)
         await ocean.port_client.report_run_completed(
             run,
             True,
             (
-                f"Aborted session {session_id}"
-                if aborted
-                else f"No live session {session_id}"
+                f"Stopped session {session_id}"
+                if was_running
+                else f"Session {session_id} was not running here; asked the platform to stop it"
             ),
             status_label="Session aborted",
         )

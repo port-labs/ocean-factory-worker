@@ -5,7 +5,7 @@ from port_ocean.core.handlers.actions.utils import get_run_access_token
 from port_ocean.core.models import IntegrationRun
 
 from actions.abstract_executor import AbstractFactoryExecutor
-from factory.catalog import catalog
+from factory.catalog import catalog, publish_session, upsert_entity
 from factory.inputs import StartInputs
 from factory.worker import get_worker
 from kinds import ObjectKind
@@ -34,8 +34,8 @@ class StartExecutor(AbstractFactoryExecutor):
             status_label="Session running",
         )
         if agent := catalog.agents.get(session.agent_id):
-            await self.upsert_entity(ObjectKind.AGENT, asdict(agent))
-        await self.upsert_entity(ObjectKind.SESSION, asdict(session))
+            await upsert_entity(ObjectKind.AGENT, asdict(agent))
+        await publish_session(session)
         await ocean.port_client.report_run_completed(
             run,
             True,

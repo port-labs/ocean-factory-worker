@@ -1,14 +1,13 @@
-"""Live session status for platforms that send webhooks.
+"""Live session status from your platform's webhooks.
 
-To use it, set ``WEBHOOK_PROCESSOR_CLASS = SessionWebhookProcessor`` and
-``WEBHOOK_PATH = "/webhook"`` on ``StartExecutor``, set ``OCEAN__BASE_URL``, and
-point your platform at ``{OCEAN__BASE_URL}/integration/webhook`` with a payload
-like ``{"session": {"id", "status", "usage", "pull_requests": [{"url"}]}}``.
+Served at ``{OCEAN__BASE_URL}/integration/webhook``. The body looks like
+``{"session": <row>}``, with the row described in ``ExampleWorker.fetch_sessions``,
+and the ``x-signature`` header holds the HMAC-SHA256 of the raw body, in hex, using
+``webhookSigningSecret``. Requests are rejected while the secret is unset.
 """
 
 import hashlib
 import hmac
-import json
 from dataclasses import asdict
 
 from port_ocean.context.ocean import ocean
@@ -36,13 +35,14 @@ class SessionWebhookProcessor(AbstractWebhookProcessor):
 
     async def authenticate(self, payload: EventPayload, headers: EventHeaders) -> bool:
         secret = ocean.integration_config["webhook_signing_secret"]
-        if not secret:
+        request = self.event._original_request
+        if not secret or request is None:
             return False
-        # Assumes the platform signs canonical JSON. Many sign the raw body instead.
-        body = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
-        expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+        expected = hmac.new(
+            secret.encode(), await request.body(), hashlib.sha256
+        ).hexdigest()
         signature = headers.get("x-signature", "").removeprefix("sha256=")
-        return hmac.compare_digest(expected, signature)
+        return hmac.compare_digest(expected.encode(), signature.encode())
 
     async def validate_payload(self, payload: EventPayload) -> bool:
         session = payload.get("session")
@@ -51,14 +51,10 @@ class SessionWebhookProcessor(AbstractWebhookProcessor):
     async def handle_event(
         self, payload: EventPayload, resource: ResourceConfig
     ) -> WebhookEventRawResults:
-        session = catalog.apply_vendor_session(payload["session"])
+        session = catalog.apply_platform_session(payload["session"])
         rows = []
         if session and resource.kind == ObjectKind.SESSION:
             rows = [asdict(session)]
         elif session:
-            rows = [
-                pull_request
-                for pull_request in catalog.list_pull_requests()
-                if pull_request["url"] in session.pull_request_urls
-            ]
+            rows = catalog.pull_requests_of(session)
         return WebhookEventRawResults(updated_raw_results=rows, deleted_raw_results=[])

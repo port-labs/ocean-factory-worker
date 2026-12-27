@@ -1,9 +1,18 @@
-"""In-memory agents, sessions and pull requests. Swap for your platform's APIs."""
+"""Agents, sessions and pull requests, kept in memory and published to Port.
+
+A restart forgets them, and the next resync then removes them from Port. Replace
+``Catalog`` with your platform's list APIs to keep them.
+"""
 
 import re
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+
+from loguru import logger
+from port_ocean.context.ocean import ocean
+
+from kinds import ObjectKind
 
 DEFAULT_AGENT_ID = "example-worker"
 GITHUB_PULL_REQUEST_URL = re.compile(
@@ -41,22 +50,14 @@ class Catalog:
         self.reset()
 
     def reset(self) -> None:
-        self.agents = {
-            DEFAULT_AGENT_ID: AgentRecord(
-                id=DEFAULT_AGENT_ID,
-                name="Example factory worker",
-                model="mock",
-                instructions="You are a Port factory worker. Replace these instructions.",
-                url="http://localhost:8000/agents/example-worker",
-            )
-        }
+        self.agents: dict[str, AgentRecord] = {}
         self.sessions: dict[str, SessionRecord] = {}
         self.pull_requests: dict[str, dict[str, Any]] = {}
 
     def add_pull_request(
         self, session: SessionRecord, pull_request: dict[str, Any]
     ) -> None:
-        """Track a pull request a session opened.
+        """Track a GitHub pull request a session opened.
 
         Needs ``url``. ``title``, ``provider_status``, ``source_branch``,
         ``target_branch`` and ``created_at`` are optional.
@@ -64,6 +65,7 @@ class Catalog:
         url = pull_request["url"]
         match = GITHUB_PULL_REQUEST_URL.match(url)
         if match is None:
+            logger.warning(f"Not a GitHub pull request URL, skipping: {url}")
             return
         repository, number = match["repository"], int(match["number"])
         catalog_id = f"github:{repository}#{number}"
@@ -81,17 +83,17 @@ class Catalog:
         if url not in session.pull_request_urls:
             session.pull_request_urls.append(url)
 
-    def apply_vendor_session(self, row: dict[str, Any]) -> SessionRecord | None:
-        """Copy live status from your platform's session payload onto the record."""
+    def apply_platform_session(self, row: dict[str, Any]) -> SessionRecord | None:
+        """Copy live status from your platform. Sessions not started here are skipped."""
         session = self.sessions.get(row["id"])
         if session is None:
             return None
-        usage = row.get("usage", {})
+        usage = row.get("usage") or {}
         session.status = row.get("status", session.status)
         session.input_tokens = usage.get("input_tokens", session.input_tokens)
         session.output_tokens = usage.get("output_tokens", session.output_tokens)
         session.cost_usd = usage.get("cost_usd", session.cost_usd)
-        for pull_request in row.get("pull_requests", []):
+        for pull_request in row.get("pull_requests") or []:
             self.add_pull_request(session, pull_request)
         return session
 
@@ -104,5 +106,26 @@ class Catalog:
     def list_pull_requests(self) -> list[dict[str, Any]]:
         return list(self.pull_requests.values())
 
+    def pull_requests_of(self, session: SessionRecord) -> list[dict[str, Any]]:
+        return [
+            pull_request
+            for pull_request in self.pull_requests.values()
+            if pull_request["url"] in session.pull_request_urls
+        ]
+
 
 catalog = Catalog()
+
+
+async def upsert_entity(kind: ObjectKind, raw: dict[str, Any]) -> None:
+    """Show a change in Port without waiting for a resync. Failures are only logged."""
+    try:
+        await ocean.register_raw(kind, [raw])
+    except Exception as error:
+        logger.warning(f"Failed to upsert {kind} into the catalog: {error}")
+
+
+async def publish_session(session: SessionRecord) -> None:
+    await upsert_entity(ObjectKind.SESSION, asdict(session))
+    for pull_request in catalog.pull_requests_of(session):
+        await upsert_entity(ObjectKind.PULL_REQUEST, pull_request)

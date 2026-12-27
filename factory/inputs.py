@@ -1,3 +1,5 @@
+"""Inputs of the ``start`` action. Edit ``StageSettings`` to add your own stage settings."""
+
 from port_ocean.config.base import sensitive_field
 from port_ocean.core.handlers.actions.action_input import AbstractActionInput
 from port_ocean.core.handlers.factory_executor.task import FactoryTaskEnvelope
@@ -12,11 +14,14 @@ class StageSettings(BaseModel):
     agentId: str = Field(
         DEFAULT_AGENT_ID, title="Agent ID", description="Agent that runs the stage"
     )
-    model: str = Field("fast", title="Model")
+    model: str = Field("fast", title="Model", description="Model the agent uses")
     apiToken: str | None = sensitive_field(
         default=None,
         title="Agent API token",
-        description="Token for your agent platform",
+        description=(
+            "Token for your agent platform. On a factory stage, the name of a Port "
+            "organization secret."
+        ),
     )
 
 

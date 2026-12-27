@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -8,20 +8,17 @@ from port_ocean.context.ocean import ocean
 from port_ocean.core.models import WorkflowNodeRun
 
 from factory.catalog import catalog
-from factory.worker import get_worker
+from factory.worker import ExampleWorker, get_worker
 
-API_URL = "https://api.getport.io/v1"
-REPORT_URL = f"{API_URL}/factory/work-items/PORT-1234-fix-login/report"
+API_URL = "https://api.port.io/v1"
+REPORT_URL = f"{API_URL}/factory/work-items/fix-sso-login/report"
 
 
 def task_envelope() -> dict[str, Any]:
     return {
-        "stage_run": "str_abc123",
+        "stage_run": "fix-sso-login.r1",
         "attempt": {"number": 1, "max": 3},
-        "work_item": {
-            "identifier": "PORT-1234-fix-login",
-            "title": "Login fails on SSO",
-        },
+        "work_item": {"identifier": "fix-sso-login", "title": "Login fails on SSO"},
         "line": "bugs",
         "stage": {
             "identifier": "fix",
@@ -45,7 +42,7 @@ def workflow_run(action: str, properties: dict[str, Any]) -> WorkflowNodeRun:
             "config": {
                 "type": "INTEGRATION_ACTION",
                 "installationId": "acme-agents",
-                "integrationProvider": "placeholder-name",
+                "integrationProvider": "ocean-factory-worker",
                 "integrationInvocationType": action,
                 "integrationActionExecutionProperties": properties,
             },
@@ -54,7 +51,7 @@ def workflow_run(action: str, properties: dict[str, Any]) -> WorkflowNodeRun:
 
 
 @pytest.fixture(autouse=True)
-def app(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+async def app(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     """A fake Ocean app behind the ``ocean`` context every module imports."""
     app = MagicMock()
     app.config.integration.config = {
@@ -75,3 +72,13 @@ def app(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     catalog.reset()
     get_worker.cache_clear()
     yield app
+
+
+@pytest.fixture
+async def worker() -> AsyncIterator[ExampleWorker]:
+    """The process's worker, slowed down so sessions stay live during a test."""
+    worker = get_worker()
+    worker.mock_step_seconds = 60
+    yield worker
+    for supervisor in worker.live.values():
+        supervisor.cancel()

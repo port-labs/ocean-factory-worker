@@ -1,9 +1,8 @@
 {
   "title": "Ocean factory worker",
-  "description": "Cookie-cutter Port Software Factory executor. Runs factory stages on your own agent and syncs its agents, sessions and pull requests onto _agent, _agent_session and _pull_request.",
+  "description": "Run Port software factory stages on your own agent platform, and sync its agents, sessions and pull requests to Port.",
   "icon": "AI",
-  "docs": "https://docs.port.io",
-  "recommendedInstallationMethod": "K8s",
+  "docs": "https://docs.port.io/factory-lines/build-factory-lines/overview",
   "defaultInstallationId": "ocean-factory-worker",
   "formMappingEnabled": true,
   "features": [
@@ -36,21 +35,21 @@
       "required": false,
       "sensitive": false,
       "default": "http://localhost:8000",
-      "description": "Public URL prefix for session and agent links, for example https://agents.acme.com."
+      "description": "Public URL prefix for session and agent links, for example https://agents.example.com."
     },
     {
       "name": "agentGoldenPathIdentifier",
       "type": "string",
       "required": false,
       "sensitive": false,
-      "description": "Optional Port self-service action invoked by the create action. Its run output must include agentId."
+      "description": "Port self-service action that the create action runs to provision an agent. It needs a synchronized webhook backend that answers with {\"agentId\": ...}."
     },
     {
       "name": "webhookSigningSecret",
       "type": "string",
       "required": false,
       "sensitive": true,
-      "description": "Shared secret for your platform's webhooks (see factory/examples/webhook_live_status.py)."
+      "description": "Secret your agent platform signs webhooks with (HMAC-SHA256 of the body, in the x-signature header). Webhooks are rejected while it is unset."
     }
   ],
   "actionsProcessingEnabled": true

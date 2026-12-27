@@ -5,6 +5,7 @@ import jq
 import yaml
 
 from factory.catalog import SessionRecord, catalog
+from factory.worker import get_worker
 
 PORT_APP_CONFIG = yaml.safe_load(
     (
@@ -66,6 +67,7 @@ def test_add_pull_request_keeps_known_details() -> None:
 
 
 def test_port_app_config_maps_records_onto_system_blueprints() -> None:
+    get_worker()
     session = _session()
     catalog.add_pull_request(session, {"url": "https://github.com/a/b/pull/1"})
 

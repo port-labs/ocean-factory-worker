@@ -1,4 +1,3 @@
-import uuid
 from dataclasses import asdict
 from typing import Any
 
@@ -9,8 +8,9 @@ from port_ocean.core.models import IntegrationRun, WorkflowNodeRun
 from pydantic import Field
 
 from actions.abstract_executor import AbstractFactoryExecutor
-from factory.catalog import AgentRecord, catalog
+from factory.catalog import AgentRecord, catalog, upsert_entity
 from factory.golden_path import run_agent_golden_path
+from factory.worker import get_worker
 from kinds import ObjectKind
 
 
@@ -22,7 +22,7 @@ class CreateInputs(AbstractActionInput):
         SchemaFormat.JQ_OBJECT,
         default_factory=dict,
         title="Additional configuration",
-        description="Extra properties for the golden path action",
+        description="Extra inputs for the golden path action, when one is configured",
     )
 
 
@@ -30,30 +30,35 @@ class CreateExecutor(AbstractFactoryExecutor):
     """Create an agent that a stage can select with its ``agentId`` setting."""
 
     ACTION_NAME = "create"
-    ACTION_DESCRIPTION = (
-        "Create a factory agent, through your Port golden path when configured"
-    )
+    ACTION_DESCRIPTION = "Create an agent that factory stages can run on"
     ACTION_INPUTS = CreateInputs
 
     async def execute(self, run: IntegrationRun) -> None:
         inputs = CreateInputs.from_execution_properties(run.execution_properties)
+        instructions = inputs.instructions or inputs.name
+        worker = get_worker()
         if golden_path := ocean.integration_config["agent_golden_path_identifier"]:
             agent_id = await run_agent_golden_path(
                 golden_path,
-                {**inputs.model_dump(exclude={"config"}), **inputs.config},
+                {
+                    **inputs.model_dump(exclude={"config"}, exclude_none=True),
+                    **inputs.config,
+                },
             )
         else:
-            agent_id = f"agent_{uuid.uuid4().hex[:12]}"
+            agent_id = await worker.create_agent(
+                inputs.name, inputs.model, instructions
+            )
 
         agent = AgentRecord(
             id=agent_id,
             name=inputs.name,
             model=inputs.model,
-            instructions=inputs.instructions or inputs.name,
-            url=f"{ocean.integration_config['session_base_url']}/agents/{agent_id}",
+            instructions=instructions,
+            url=f"{worker.session_base_url}/agents/{agent_id}",
         )
         catalog.agents[agent_id] = agent
-        await self.upsert_entity(ObjectKind.AGENT, asdict(agent))
+        await upsert_entity(ObjectKind.AGENT, asdict(agent))
 
         if isinstance(run, WorkflowNodeRun):
             run.output.update(agentId=agent.id, url=agent.url)
