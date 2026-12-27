@@ -48,7 +48,9 @@ class ExampleWorker(SessionRunner):
         session = catalog.sessions.get(inputs.sessionId) if inputs.sessionId else None
         if session is None:
             if inputs.sessionId:
-                logger.warning(f"Unknown session {inputs.sessionId}; starting a new one")
+                logger.warning(
+                    f"Unknown session {inputs.sessionId}; starting a new one"
+                )
             session_id = f"sess_{uuid.uuid4().hex[:12]}"
             session = SessionRecord(
                 id=session_id,
@@ -77,9 +79,7 @@ class ExampleWorker(SessionRunner):
         if inputs.task:
             await report_work_item(
                 inputs.task,
-                Report(
-                    outcome="success", artifacts={"pr_url": MOCK_PULL_REQUEST_URL}
-                ),
+                Report(outcome="success", artifacts={"pr_url": MOCK_PULL_REQUEST_URL}),
             )
         session.status = "ended"
 

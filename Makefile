@@ -1,4 +1,6 @@
-.PHONY: install lint lint/fix run test clean
+.PHONY: install lint lint/fix test run definitions docker/build clean
+
+IMAGE ?= ocean-factory-worker
 
 install:
 	@if ! command -v poetry >/dev/null 2>&1; then \
@@ -7,8 +9,8 @@ install:
 	poetry install --with dev --no-root
 
 lint:
-	poetry check
-	poetry run mypy . --exclude '/\.venv/' --exclude '/tests/'
+	poetry check --lock
+	poetry run mypy . --exclude '/\.venv/'
 	poetry run ruff check .
 	poetry run black --check .
 	poetry run yamllint .
@@ -17,11 +19,23 @@ lint/fix:
 	poetry run black .
 	poetry run ruff check --fix .
 
+test:
+	poetry run pytest
+
 run:
 	poetry run ocean sail
 
-test:
-	poetry run pytest -n auto
+# Writes what Port receives at startup to build/definitions. `ocean definitions export`
+# exits 0 even when the integration fails to load, so check that each definition exists.
+definitions:
+	rm -rf build/definitions
+	poetry run ocean definitions export . -o build/definitions
+	@for name in actions factory-executor port-app-config port-app-config-ui spec; do \
+		grep -q "\"$$name\"" build/definitions/manifest.json || { echo "Missing definition: $$name"; exit 1; }; \
+	done
+
+docker/build:
+	docker build -t $(IMAGE) .
 
 clean:
 	rm -rf .venv .mypy_cache .pytest_cache .ruff_cache htmlcov dist build *.egg-info

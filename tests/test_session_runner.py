@@ -64,7 +64,8 @@ async def test_closed_try_stops_the_session(
         url=REPORT_URL, status_code=409, json={"error": "stage_run_closed"}
     )
     inputs = _inputs()
-    inputs.task.report.heartbeat_seconds = 0.01
+    assert inputs.task
+    inputs.task.report.heartbeat_seconds = 0.01  # type: ignore[assignment]
     worker = _worker(mock_step_seconds=60)
     terminate = AsyncMock()
     monkeypatch.setattr(worker, "terminate", terminate)

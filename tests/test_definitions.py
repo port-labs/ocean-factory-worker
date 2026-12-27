@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 from port_ocean.config.dynamic import default_config_factory
 from port_ocean.core.integration_definitions.syncer import build_definitions
@@ -8,7 +9,7 @@ from integration import FactoryWorkerIntegration
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _definitions() -> dict[str, dict]:
+def _definitions() -> dict[str, dict[str, Any]]:
     return {
         name: definition.to_json_dict()
         for name, definition in build_definitions(
