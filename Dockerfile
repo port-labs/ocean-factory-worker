@@ -1,22 +1,38 @@
-FROM python:3.12-slim-bookworm
+# Built the same way as Port's own Ocean integrations. Override the base images
+# to pin them by digest or to pull them from your own registry.
+ARG BASE_BUILDER_PYTHON_IMAGE=ghcr.io/port-labs/port-ocean-base-builder:latest
+ARG BASE_RUNNER_PYTHON_IMAGE=ghcr.io/port-labs/port-ocean-base-runner:latest
 
-ENV PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=on \
-    PIP_ROOT_USER_ACTION=ignore \
-    POETRY_VIRTUALENVS_IN_PROJECT=1 \
-    POETRY_NO_INTERACTION=1 \
-    PYTHONDONTWRITEBYTECODE=1
-
-RUN pip install --no-cache-dir 'poetry>=2.0.0,<3.0.0'
+FROM ${BASE_BUILDER_PYTHON_IMAGE} AS builder
 
 WORKDIR /app
-
 COPY pyproject.toml poetry.lock /app/
-RUN poetry install --without dev --no-root --no-cache
+RUN poetry install --without dev --no-root --no-interaction --no-ansi --no-cache
 
+FROM ${BASE_RUNNER_PYTHON_IMAGE}
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates openssl libyaml-dev \
+    && apt-get upgrade -y \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd -r appgroup -g 1001 \
+    && useradd -r -g appgroup -u 1001 ocean \
+    && mkdir -p /tmp/ocean/streaming /tmp/ocean/.config \
+    && chmod -R 777 /tmp/ocean
+
+ENV STREAMING_LOCATION=/tmp/ocean/streaming
+
+WORKDIR /app
 COPY . /app
+COPY --from=builder /app/.venv /app/.venv
+RUN ln -s /app/.venv/bin/ocean /usr/bin/ocean && chmod -R a+rX /app
 
-RUN chmod a+x /app/.venv/bin/ocean \
-    && ln -sf /app/.venv/bin/ocean /usr/local/bin/ocean
+USER ocean
 
-CMD ["ocean", "sail"]
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/live', timeout=4)"]
+
+CMD ["bash", "/app/init.sh"]
