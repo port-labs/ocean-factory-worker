@@ -71,7 +71,8 @@ class SessionRunner(ABC):
             supervisor.cancel()
         # Also reaches sessions started before a restart, which `live` has forgotten.
         await self.terminate(session_id)
-        if session := catalog.sessions.get(session_id):
+        session = catalog.sessions.get(session_id)
+        if session and session.status == "running":
             session.status = "cancelled"
         return supervisor is not None
 

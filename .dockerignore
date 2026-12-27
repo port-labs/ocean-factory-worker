@@ -30,3 +30,5 @@ changelog
 docs
 ruff.toml
 tests
+.python-version
+poetry.toml
