@@ -156,19 +156,22 @@ The last three are declared in [`.port/spec.json`](.port/spec.json). Add your pl
 
 ## Deploy
 
-Every push to `main` publishes `ghcr.io/<owner>/<repository>` for `linux/amd64` and `linux/arm64`, tagged `latest`, `sha-<commit>`, and the version in `pyproject.toml` the first time it appears. This needs no secrets beyond the workflow's `GITHUB_TOKEN`. If the package is private, give your cluster an image pull secret.
+Build and push an image from **your fork** (or your own CI). This repository does not publish container images.
 
 **Docker**, with [`docker-compose.yml`](docker-compose.yml) and your `.env`:
 
 ```bash
-IMAGE=ghcr.io/<owner>/<repository>:latest docker compose up -d --no-build --pull always
+docker compose up -d --build
 ```
 
-The [guide](examples/factory-line/README.md#2-run-the-integration) also covers building the image yourself and running it without Compose.
+The [example guide](examples/factory-line/README.md#2-run-the-integration) walks through the same flow.
 
 **Kubernetes**, with [Port's Helm chart](https://github.com/port-labs/helm-charts/tree/main/charts/port-ocean):
 
 ```bash
+docker build -t your-registry.example.com/acme/factory-worker:0.1.0 .
+docker push your-registry.example.com/acme/factory-worker:0.1.0
+
 helm repo add port-labs https://port-labs.github.io/helm-charts
 helm upgrade --install factory-worker port-labs/port-ocean \
   --set port.clientId="$PORT_CLIENT_ID" \
@@ -181,8 +184,8 @@ helm upgrade --install factory-worker port-labs/port-ocean \
   --set integration.eventListener.type="POLLING" \
   --set actionsProcessor.enabled=true \
   --set scheduledResyncInterval=5 \
-  --set imageRegistry="ghcr.io/<owner>" \
-  --set image="<repository>:latest"
+  --set imageRegistry="your-registry.example.com/acme" \
+  --set image="factory-worker:0.1.0"
 ```
 
 Put your settings under `integration.config` and your secrets under `integration.secrets`. For webhooks, expose the service and set `liveEvents.baseUrl`.
@@ -228,4 +231,4 @@ make definitions   # what Port receives at startup, in build/definitions
 make docker/build
 ```
 
-CI runs the same checks on every pull request, and builds the image. See [CONTRIBUTING.md](CONTRIBUTING.md) to make a change.
+CI runs the same checks on every pull request and smoke-tests a Docker build (no image publish). See [CONTRIBUTING.md](CONTRIBUTING.md) to make a change.

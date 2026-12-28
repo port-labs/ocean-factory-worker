@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CI no longer publishes Docker images to GHCR; build and push from your fork instead.
+
 ## 0.1.0
 
 - Run Port software factory stages on your own agent platform, on the Ocean 1.0.0 Factory Executor SDK.

@@ -11,7 +11,7 @@ Tests mock Port and need no credentials. To run the integration against Port, fo
 
 ## Releases
 
-Note your change in `CHANGELOG.md`. To release, bump the version in `pyproject.toml`; merging to `main` publishes the image with that version.
+Note your change in `CHANGELOG.md`. Bump the version in `pyproject.toml` when you tag a release of your fork. Build and push the Docker image from your own pipeline or registry; CI here only smoke-tests the Dockerfile.
 
 ## Rules
 

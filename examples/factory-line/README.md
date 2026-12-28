@@ -43,12 +43,6 @@ Build the image and start it with Docker Compose:
 docker compose up -d --build
 ```
 
-To run an image that your repository's CI already published instead of building one (run `docker login ghcr.io` first if the package is private):
-
-```bash
-IMAGE=ghcr.io/<owner>/<repository>:latest docker compose up -d --no-build --pull always
-```
-
 <details>
 <summary>Without Compose</summary>
 
