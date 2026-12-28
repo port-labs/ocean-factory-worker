@@ -6,8 +6,9 @@ ARG BASE_RUNNER_PYTHON_IMAGE=ghcr.io/port-labs/port-ocean-base-runner:latest
 FROM ${BASE_BUILDER_PYTHON_IMAGE} AS builder
 
 WORKDIR /app
-COPY pyproject.toml poetry.lock /app/
-RUN poetry install --without dev --no-root --no-interaction --no-ansi --no-cache
+COPY pyproject.toml /app/
+RUN poetry lock --no-interaction \
+    && poetry install --without dev --no-root --no-interaction --no-ansi --no-cache
 
 FROM ${BASE_RUNNER_PYTHON_IMAGE}
 

@@ -6,10 +6,11 @@ install:
 	@if ! command -v poetry >/dev/null 2>&1; then \
 		pip install --upgrade pip && pip install 'poetry>=2.0.0,<3.0.0'; \
 	fi
+	poetry lock --no-interaction
 	poetry install --with dev --no-root
 
 lint:
-	poetry check --lock
+	poetry check
 	poetry run mypy . --exclude '/\.venv/'
 	poetry run ruff check .
 	poetry run black --check .

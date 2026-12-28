@@ -44,6 +44,9 @@ cover/
 # Environments
 .env
 .venv
+
+# Resolve dependencies from pyproject.toml (^1.0 port-ocean); pin in your fork if you need reproducibility.
+poetry.lock
 env/
 venv/
 ENV/

@@ -73,11 +73,13 @@ def test_port_app_config_maps_records_onto_system_blueprints() -> None:
 
     agent = _map("agent", catalog.list_agents()[0])
     assert agent["blueprint"] == "_agent"
-    assert agent["identifier"] == "external_worker:example-worker"
+    assert agent["identifier"] == "external_agent:example-worker"
+    assert agent["properties"]["provider"] == "external_agent"
     assert None not in agent["properties"].values()
 
     mapped = _map("session", catalog.list_sessions()[0])
     assert mapped["blueprint"] == "_agent_session"
+    assert mapped["properties"]["provider"] == "external_agent"
     assert mapped["properties"]["external_id"] == session.id
     assert mapped["relations"]["agent"] == agent["identifier"]
     assert None not in mapped["properties"].values()

@@ -1,0 +1,14 @@
+services:
+  factory-worker:
+    build: .
+    image: ${IMAGE:-ocean-factory-worker}
+    env_file: .env
+    environment:
+      OCEAN__EVENT_LISTENER__TYPE: POLLING
+      OCEAN__ACTIONS_PROCESSOR__ENABLED: "true"
+      OCEAN__INITIALIZE_PORT_RESOURCES: "true"
+      OCEAN__SCHEDULED_RESYNC_INTERVAL: "5"
+    ports:
+      - "8000:8000"
+    # Keep one replica: sessions live in memory.
+    restart: unless-stopped

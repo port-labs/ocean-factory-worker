@@ -1,0 +1,63 @@
+{
+  "identifier": "example-factory-line",
+  "title": "Example factory line",
+  "description": "An agent on your own platform opens a pull request, a second pass reviews it, and an admin approves.",
+  "stages": [
+    {
+      "identifier": "implement",
+      "title": "Implement",
+      "executor": "external_worker",
+      "executor_settings": {
+        "installation_id": "acme-agents",
+        "config": {
+          "agentId": "example-worker",
+          "model": "fast",
+          "apiToken": "MY_AGENT_PLATFORM_TOKEN"
+        }
+      },
+      "instructions": "Open a pull request that does what the work item asks.",
+      "checkpoints": [
+        {
+          "identifier": "implement_outputs",
+          "type": "schema",
+          "schema": {
+            "properties": {
+              "pr_url": {
+                "type": "string",
+                "format": "url"
+              }
+            },
+            "required": ["pr_url"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "review",
+      "title": "Review",
+      "executor": "external_worker",
+      "executor_settings": {
+        "installation_id": "acme-agents",
+        "config": {
+          "agentId": "example-worker",
+          "model": "deep",
+          "apiToken": "MY_AGENT_PLATFORM_TOKEN"
+        }
+      },
+      "instructions": "Review the pull request {{ .workItem.artifacts.pr_url }} and fix the problems you find.",
+      "checkpoints": [
+        {
+          "identifier": "approval",
+          "type": "human_input",
+          "kind": "approval",
+          "on": "output",
+          "responders": {
+            "roles": ["Admin"]
+          },
+          "message": "Approve the pull request: {{ .workItem.artifacts.pr_url }}",
+          "reject_to": "implement"
+        }
+      ]
+    }
+  ]
+}

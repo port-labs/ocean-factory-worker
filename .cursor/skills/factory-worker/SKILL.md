@@ -38,7 +38,26 @@ Reporting rules:
 
 ## 2. Add a stage setting: `factory/inputs.py`
 
-Add a field to `StageSettings`. It appears on the stage and arrives as `inputs.<name>`. Give it a default unless every stage must set it, and use `sensitive_field()` for secrets. `task`, `prompt` and `sessionId` are reserved names.
+Add a field to `StageSettings`. It appears on the stage and arrives as `inputs.<name>`. Give it a default unless every stage must set it. Use `sensitive_field()` for secrets, and mark the same field sensitive on `StartInputs` (they share fields via inheritance). On the factory line, operators put the **name of a Port organization secret** in `config`, not the raw value.
+
+```python
+from port_ocean.config.base import sensitive_field
+from pydantic import BaseModel, Field
+
+class StageSettings(BaseModel):
+    model: str = Field("fast", title="Model")
+    apiToken: str | None = sensitive_field(
+        default=None,
+        title="Agent API token",
+        description="On a stage, the name of a Port organization secret.",
+    )
+
+class StartInputs(StageSettings, AbstractActionInput):
+    prompt: str
+    ...
+```
+
+See `examples/factory-line/README.md` (step 4) and `line.json` for `apiToken: "MY_AGENT_PLATFORM_TOKEN"`. `task`, `prompt` and `sessionId` are reserved names.
 
 ## 3. Add installation configuration: `.port/spec.json`
 
@@ -56,7 +75,7 @@ Add it under `configurations` and read it with `ocean.integration_config["snake_
 - `factory/catalog.py` is in memory. Back it with your platform's list APIs so a restart does not forget sessions.
 - Update webhook parsing in `factory/webhook.py` to your platform's payload and signature.
 - Link pull requests with `catalog.add_pull_request`, not a `work_item` relation.
-- `_agent`, `_agent_session` and `_pull_request` are Port system blueprints. Do not add them to `.port/resources`; change the mapping in `port-app-config.yml` instead.
+- `_agent`, `_agent_session` and `_pull_request` are Port system blueprints. Do not add them to `.port/resources`; change the mapping in `port-app-config.yml` instead. Use `provider: external_agent` and identifiers `external_agent:<id>`; session `provider_status` must be `running`, `idle`, `ended`, `failed`, or `cancelled`.
 
 ## 6. Check
 
@@ -66,4 +85,4 @@ make lint
 make definitions
 ```
 
-`build/definitions/factory_executor.json` and `actions.json` are what Port receives. Tests in `tests/` mock Port; update them with your platform calls mocked too. Note the change in `CHANGELOG.md`.
+`build/definitions/factory_executor.json` and `actions.json` are what Port receives. Tests in `tests/` mock Port; update them with your platform calls mocked too.

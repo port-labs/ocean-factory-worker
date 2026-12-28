@@ -9,6 +9,7 @@ ignore: |
   .venv/
   build/
   .mypy_cache/
+  .git/**
 
 rules:
   line-length: disable

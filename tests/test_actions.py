@@ -11,10 +11,30 @@ from pytest_httpx import HTTPXMock
 from actions.abort_executor import AbortExecutor
 from actions.create_executor import CreateExecutor
 from actions.start_executor import StartExecutor
-from factory.catalog import catalog
+from factory.catalog import SessionRecord, catalog
+from factory.inputs import StartInputs
 from factory.worker import ExampleWorker
 from kinds import ObjectKind
 from tests.conftest import API_URL, start_properties, workflow_run
+
+
+async def test_start_passes_sensitive_api_token_to_worker(
+    worker: ExampleWorker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str | None] = []
+    original_start = ExampleWorker.start
+
+    async def capture(
+        self: ExampleWorker, inputs: StartInputs, port_token: str | None
+    ) -> SessionRecord:
+        seen.append(inputs.apiToken)
+        return await original_start(self, inputs, port_token)
+
+    monkeypatch.setattr(ExampleWorker, "start", capture)
+    await StartExecutor().execute(
+        workflow_run("start", start_properties(apiToken="resolved-platform-token"))
+    )
+    assert seen == ["resolved-platform-token"]
 
 
 async def test_start_dispatches_and_returns_session_id(

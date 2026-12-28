@@ -1,14 +1,36 @@
 # Ocean factory worker
 
-A template for running [Port software factory](https://docs.port.io/factory-lines/overview) stages on your own agent platform. It is a [Port Ocean](https://ocean.port.io) integration built on the Ocean 1.0.0 Factory Executor SDK.
+A template for running [Port software factory](https://docs.port.io/factory-lines/overview) stages on your own agent platform. It is a [Port Ocean](https://ocean.port.io) integration built on the Ocean 1.x Factory Executor SDK.
 
 Fork it, connect your platform in one file, and deploy:
 
 - Port dispatches stages to your agents, and your integration reports progress and outcomes back.
-- Your agents, sessions and pull requests show up in the Port catalog.
+- Your agents, sessions and pull requests show up on the `_agent` / `_agent_session` / `_pull_request` system blueprints (`provider: external_agent` on catalog entities; factory stages still use `executor: external_worker`).
 - No inbound network access is needed: the integration polls Port for work.
 
 It ships with a mock agent, so you can run the whole flow before you write any code or pay for an LLM.
+
+### Prompt: build a private factory executor from this repo
+
+Paste the block below into your coding agent when you fork this repository and want a production-ready **custom Ocean factory executor** (private integration, self-hosted).
+
+```text
+You are implementing a Port software factory external_worker using port-labs/ocean-factory-worker.
+
+Goals:
+1. Keep Ocean 1.x (port_ocean from pyproject.toml). Run with Python 3.12 or 3.13, POLLING, and OCEAN__ACTIONS_PROCESSOR__ENABLED=true.
+2. Implement factory/worker.py: start() returns quickly; run() does the work; platform APIs in list_sessions/list_agents if not in-memory.
+3. Do not finish factory tries inside the start action — only via factory report (factory/client.py pattern).
+4. Map resync to Port system blueprints in .port/resources/port-app-config.yml:
+   - _agent and _agent_session with provider "external_agent", identifiers "external_agent:" + external id, session provider_status one of running|idle|ended|failed|cancelled.
+   - Optional _pull_request for GitHub PR URLs.
+5. Stage settings in factory/inputs.py + FactoryExecutor on integration.py; sensitive tokens via sensitive_field() and Port org secret names in stage config.
+6. Fork deploy: cp .env.example .env, set Port client credentials and OCEAN__INTEGRATION__IDENTIFIER; factory line stages use executor external_worker and matching installation_id.
+
+Deliver: working worker, tests pass (make test), and a factory line stage that completes a try with outcome success.
+```
+
+> **Hands-on walkthrough:** [example factory line and step-by-step guide](examples/factory-line/README.md) — Docker, credentials, create the line, run a work item.
 
 ## How it works
 
@@ -36,43 +58,31 @@ sequenceDiagram
 You need:
 
 - Python 3.12 or 3.13
-- A Port organization with the software factory and custom executors enabled. Ask Port to enable `FACTORY_CUSTOM_EXECUTORS`; without it the integration runs, but Port does not learn that it can execute stages.
+- A Port organization with the [software factory](https://docs.port.io/factory-lines/overview) enabled.
 - A Port [client ID and secret](https://docs.port.io/platform-administration/secrets-management/port-secrets/). Ocean skips actions when it runs with a personal token.
 
 ```bash
-make install
-cp .env.example .env   # add your Port client ID and secret
+make install           # resolves port-ocean from pyproject.toml (no committed lockfile)
+cp .env.example .env   # Port client ID/secret + factory defaults (polling, actions processor)
 make test              # no credentials needed
 make run
 ```
 
-The catalog now has an agent named **Example factory worker** (`external_worker:example-worker`). Point a stage at it, create a work item, and the mock agent reports success with a placeholder pull request (`https://github.com/example/repo/pull/1`).
+The catalog now has an agent named **Example factory worker** (`external_agent:example-worker`). Point a stage at it, create a work item, and the mock agent reports success with a placeholder pull request (`https://github.com/example/repo/pull/1`).
 
 ## Configure a factory stage
 
+A stage runs on this integration when its `executor` is `external_worker`. The [example factory line](examples/factory-line/line.json) has two such stages:
+
 ```json
-{
-  "identifier": "fix",
-  "executor": "external_worker",
-  "executor_settings": {
-    "installation_id": "acme-agents",
-    "config": {
-      "agentId": "example-worker",
-      "model": "fast",
-      "apiToken": "MY_AGENT_PLATFORM_TOKEN"
-    }
-  },
-  "instructions": "Open a pull request that fixes the bug.",
-  "checkpoints": [
-    {
-      "identifier": "fix_outputs",
-      "type": "schema",
-      "schema": {
-        "properties": { "pr_url": { "type": "string", "format": "url" } },
-        "required": ["pr_url"]
-      }
-    }
-  ]
+"executor": "external_worker",
+"executor_settings": {
+  "installation_id": "acme-agents",
+  "config": {
+    "agentId": "example-worker",
+    "model": "fast",
+    "apiToken": "MY_AGENT_PLATFORM_TOKEN"
+  }
 }
 ```
 
@@ -154,8 +164,9 @@ Ocean answers `200` as soon as it queues a webhook. A bad signature is reported 
 | `OCEAN__PORT__CLIENT_ID`, `OCEAN__PORT__CLIENT_SECRET` | Port machine credentials. |
 | `OCEAN__PORT__BASE_URL` | `https://api.port.io` (EU) or `https://api.us.port.io` (US). |
 | `OCEAN__INTEGRATION__IDENTIFIER` | Installation ID that factory stages point at. |
-| `OCEAN__EVENT_LISTENER__TYPE` | `POLLING`. |
-| `OCEAN__ACTIONS_PROCESSOR__ENABLED` | `true`, so the integration picks up factory runs. |
+| `OCEAN__EVENT_LISTENER__TYPE` | `POLLING` (default in `.env.example` and Docker Compose). |
+| `OCEAN__ACTIONS_PROCESSOR__ENABLED` | `true` — **required** for factory runs (Ocean defaults to `false`). |
+| `OCEAN__INITIALIZE_PORT_RESOURCES` | `true` on first install; set `false` later if you only want updates, not re-seeding. |
 | `OCEAN__SCHEDULED_RESYNC_INTERVAL` | Minutes between resyncs. Optional. |
 | `OCEAN__BASE_URL` | Public URL of the integration. Only needed for webhooks. |
 | `OCEAN__INTEGRATION__CONFIG__SESSION_BASE_URL` | URL prefix for session and agent links. |
@@ -166,17 +177,22 @@ The last three are declared in [`.port/spec.json`](.port/spec.json). Add your pl
 
 ## Deploy
 
-Every push to `main` publishes `ghcr.io/<owner>/<repository>` for `linux/amd64` and `linux/arm64`, tagged `latest`, `sha-<commit>`, and the version in `pyproject.toml` the first time it appears. This needs no secrets beyond the workflow's `GITHUB_TOKEN`. If the package is private, give your cluster an image pull secret.
+Build and push an image from **your fork** (or your own CI). This repository does not publish container images.
 
-**Docker**
+**Docker**, with [`docker-compose.yml`](docker-compose.yml) and your `.env`:
 
 ```bash
-docker run --env-file .env -p 8000:8000 ghcr.io/<owner>/<repository>:latest
+docker compose up -d --build
 ```
+
+The [example guide](examples/factory-line/README.md#2-run-the-integration) walks through the same flow.
 
 **Kubernetes**, with [Port's Helm chart](https://github.com/port-labs/helm-charts/tree/main/charts/port-ocean):
 
 ```bash
+docker build -t your-registry.example.com/acme/factory-worker:0.1.0 .
+docker push your-registry.example.com/acme/factory-worker:0.1.0
+
 helm repo add port-labs https://port-labs.github.io/helm-charts
 helm upgrade --install factory-worker port-labs/port-ocean \
   --set port.clientId="$PORT_CLIENT_ID" \
@@ -189,8 +205,8 @@ helm upgrade --install factory-worker port-labs/port-ocean \
   --set integration.eventListener.type="POLLING" \
   --set actionsProcessor.enabled=true \
   --set scheduledResyncInterval=5 \
-  --set imageRegistry="ghcr.io/<owner>" \
-  --set image="<repository>:latest"
+  --set imageRegistry="your-registry.example.com/acme" \
+  --set image="factory-worker:0.1.0"
 ```
 
 Put your settings under `integration.config` and your secrets under `integration.secrets`. For webhooks, expose the service and set `liveEvents.baseUrl`.
@@ -207,7 +223,7 @@ The template keeps agents, sessions and pull requests **in memory** ([`factory/c
 
 For production, back the catalog with your platform's list APIs, and have `run()` able to pick a session up again from your platform.
 
-Pull requests are linked to work items by the factory, from the URLs you report. Only GitHub pull request URLs are added to the catalog. `external_worker` is not one of Port's built-in agent providers, so Port may show its provider as unknown.
+Pull requests are linked to work items by the factory, from the URLs you report. Only GitHub pull request URLs are added to the catalog. Catalog agents and sessions use the `external_agent` provider on `_agent` / `_agent_session` (see Port `AGENT_PROVIDERS`).
 
 ## Project layout
 
@@ -223,16 +239,17 @@ actions/                   The create, start and abort actions.
 integration.py             Registers the actions and the factory executor.
 main.py                    Resync handlers and the webhook route.
 .port/                     Integration spec and the mapping to Port's blueprints.
+examples/factory-line/     Example factory line and the guide to run it.
 ```
 
 ## Development
 
 ```bash
-make lint          # mypy, ruff, black, yamllint, poetry check
+make lint          # mypy, ruff, black, yamllint, poetry check (no lockfile in git; pin in your fork if needed)
 make lint/fix
 make test
 make definitions   # what Port receives at startup, in build/definitions
 make docker/build
 ```
 
-CI runs the same checks on every pull request, and builds the image. See [CONTRIBUTING.md](CONTRIBUTING.md) to make a change.
+CI runs the same checks on every pull request and smoke-tests a Docker build (no image publish). Factory rules for changes: a try ends only with a factory report that has an `outcome`; declare actions in `integration.py`, not in `.port/spec.json`.
