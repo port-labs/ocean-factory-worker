@@ -85,4 +85,4 @@ make lint
 make definitions
 ```
 
-`build/definitions/factory_executor.json` and `actions.json` are what Port receives. Tests in `tests/` mock Port; update them with your platform calls mocked too. Note the change in `CHANGELOG.md`.
+`build/definitions/factory_executor.json` and `actions.json` are what Port receives. Tests in `tests/` mock Port; update them with your platform calls mocked too.

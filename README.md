@@ -231,4 +231,4 @@ make definitions   # what Port receives at startup, in build/definitions
 make docker/build
 ```
 
-CI runs the same checks on every pull request and smoke-tests a Docker build (no image publish). See [CONTRIBUTING.md](CONTRIBUTING.md) to make a change.
+CI runs the same checks on every pull request and smoke-tests a Docker build (no image publish). Factory rules for changes: a try ends only with a factory report that has an `outcome`; declare actions in `integration.py`, not in `.port/spec.json`.
