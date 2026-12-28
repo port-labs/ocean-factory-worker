@@ -14,7 +14,7 @@ flowchart LR
 ## Before you start
 
 - Docker with [Compose](https://docs.docker.com/compose/), plus `curl` and [`jq`](https://jqlang.org).
-- A Port organization with the software factory and custom executors enabled. Ask Port to enable `FACTORY_CUSTOM_EXECUTORS`.
+- A Port organization with the [software factory](https://docs.port.io/factory-lines/overview) enabled.
 - The Admin role in Port, and your organization's [client ID and secret](https://docs.port.io/platform-administration/secrets-management/port-secrets/).
 
 Run every command from the repository root.
@@ -163,8 +163,7 @@ The catalog also has the **Example factory worker** agent, its sessions and the 
 
 | What you see | What to do |
 | --- | --- |
-| The log says `Skipping integration definitions sync (FACTORY_CUSTOM_EXECUTORS is disabled)` | Ask Port to enable the feature, then run `docker compose restart`. |
-| The log says `Failed to sync integration definitions` | The rest of the line gives Port's reason. |
+| The log says `Failed to sync integration definitions` | Read the rest of the line for Port's reason, fix credentials or config, then `docker compose restart`. |
 | Creating the line fails with `is not a factory-capable integration installation` | `installation_id` must equal `OCEAN__INTEGRATION__IDENTIFIER`, and step 3 must list it. |
 | Creating the line fails with `Only admins can set or change a stage's secrets` | Use your organization credentials, or ask an admin to create the line. |
 | A try fails with `Org secret MY_AGENT_PLATFORM_TOKEN was not found` | Create the secret (step 4), then retry the work item. |

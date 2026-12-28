@@ -17,6 +17,25 @@ from kinds import ObjectKind
 from tests.conftest import API_URL, start_properties, workflow_run
 
 
+async def test_start_passes_sensitive_api_token_to_worker(
+    worker: ExampleWorker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str | None] = []
+    original_start = ExampleWorker.start
+
+    async def capture(
+        self: ExampleWorker, inputs, port_token: str | None
+    ) -> object:
+        seen.append(inputs.apiToken)
+        return await original_start(self, inputs, port_token)
+
+    monkeypatch.setattr(ExampleWorker, "start", capture)
+    await StartExecutor().execute(
+        workflow_run("start", start_properties(apiToken="resolved-platform-token"))
+    )
+    assert seen == ["resolved-platform-token"]
+
+
 async def test_start_dispatches_and_returns_session_id(
     app: MagicMock, worker: ExampleWorker
 ) -> None:

@@ -38,7 +38,7 @@ sequenceDiagram
 You need:
 
 - Python 3.12 or 3.13
-- A Port organization with the software factory and custom executors enabled. Ask Port to enable `FACTORY_CUSTOM_EXECUTORS`; without it the integration runs, but Port does not learn that it can execute stages.
+- A Port organization with the [software factory](https://docs.port.io/factory-lines/overview) enabled.
 - A Port [client ID and secret](https://docs.port.io/platform-administration/secrets-management/port-secrets/). Ocean skips actions when it runs with a personal token.
 
 ```bash

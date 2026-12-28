@@ -7,4 +7,4 @@
 - Stage settings `agentId`, `model` and the sensitive `apiToken`.
 - Agents, sessions and pull requests in the Port catalog, with live status from resyncs or webhooks.
 - Mock agent, so tests and local runs need no paid LLM.
-- Example factory line, `docker-compose.yml` and a step-by-step guide in `examples/factory-line`.
+- Example factory line, `docker-compose.yml` and a step-by-step guide in `examples/factory-line`, including creating a Port organization secret for the sensitive `apiToken` stage setting.
