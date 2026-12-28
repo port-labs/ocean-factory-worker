@@ -1,16 +1,36 @@
 # Ocean factory worker
 
-A template for running [Port software factory](https://docs.port.io/factory-lines/overview) stages on your own agent platform. It is a [Port Ocean](https://ocean.port.io) integration built on the Ocean 1.0.0 Factory Executor SDK.
+A template for running [Port software factory](https://docs.port.io/factory-lines/overview) stages on your own agent platform. It is a [Port Ocean](https://ocean.port.io) integration built on the Ocean 1.x Factory Executor SDK.
 
 Fork it, connect your platform in one file, and deploy:
 
 - Port dispatches stages to your agents, and your integration reports progress and outcomes back.
-- Your agents, sessions and pull requests show up in the Port catalog.
+- Your agents, sessions and pull requests show up on the `_agent` / `_agent_session` / `_pull_request` system blueprints (`provider: external_agent` on catalog entities; factory stages still use `executor: external_worker`).
 - No inbound network access is needed: the integration polls Port for work.
 
 It ships with a mock agent, so you can run the whole flow before you write any code or pay for an LLM.
 
-> **Start here: [example factory line and step-by-step guide](examples/factory-line/README.md).** Run the integration on Docker, create a factory line that uses it, and take a work item from start to approval.
+### Prompt: build a private factory executor from this repo
+
+Paste the block below into your coding agent when you fork this repository and want a production-ready **custom Ocean factory executor** (private integration, self-hosted).
+
+```text
+You are implementing a Port software factory external_worker using port-labs/ocean-factory-worker.
+
+Goals:
+1. Keep Ocean 1.x (port_ocean from pyproject.toml). Run with Python 3.12 or 3.13, POLLING, and OCEAN__ACTIONS_PROCESSOR__ENABLED=true.
+2. Implement factory/worker.py: start() returns quickly; run() does the work; platform APIs in list_sessions/list_agents if not in-memory.
+3. Do not finish factory tries inside the start action — only via factory report (factory/client.py pattern).
+4. Map resync to Port system blueprints in .port/resources/port-app-config.yml:
+   - _agent and _agent_session with provider "external_agent", identifiers "external_agent:" + external id, session provider_status one of running|idle|ended|failed|cancelled.
+   - Optional _pull_request for GitHub PR URLs.
+5. Stage settings in factory/inputs.py + FactoryExecutor on integration.py; sensitive tokens via sensitive_field() and Port org secret names in stage config.
+6. Fork deploy: cp .env.example .env, set Port client credentials and OCEAN__INTEGRATION__IDENTIFIER; factory line stages use executor external_worker and matching installation_id.
+
+Deliver: working worker, tests pass (make test), and a factory line stage that completes a try with outcome success.
+```
+
+> **Hands-on walkthrough:** [example factory line and step-by-step guide](examples/factory-line/README.md) — Docker, credentials, create the line, run a work item.
 
 ## How it works
 
@@ -42,13 +62,13 @@ You need:
 - A Port [client ID and secret](https://docs.port.io/platform-administration/secrets-management/port-secrets/). Ocean skips actions when it runs with a personal token.
 
 ```bash
-make install
-cp .env.example .env   # add your Port client ID and secret
+make install           # resolves port-ocean from pyproject.toml (no committed lockfile)
+cp .env.example .env   # Port client ID/secret + factory defaults (polling, actions processor)
 make test              # no credentials needed
 make run
 ```
 
-The catalog now has an agent named **Example factory worker** (`external_worker:example-worker`). Point a stage at it, create a work item, and the mock agent reports success with a placeholder pull request (`https://github.com/example/repo/pull/1`).
+The catalog now has an agent named **Example factory worker** (`external_agent:example-worker`). Point a stage at it, create a work item, and the mock agent reports success with a placeholder pull request (`https://github.com/example/repo/pull/1`).
 
 ## Configure a factory stage
 
@@ -144,8 +164,9 @@ Ocean answers `200` as soon as it queues a webhook. A bad signature is reported 
 | `OCEAN__PORT__CLIENT_ID`, `OCEAN__PORT__CLIENT_SECRET` | Port machine credentials. |
 | `OCEAN__PORT__BASE_URL` | `https://api.port.io` (EU) or `https://api.us.port.io` (US). |
 | `OCEAN__INTEGRATION__IDENTIFIER` | Installation ID that factory stages point at. |
-| `OCEAN__EVENT_LISTENER__TYPE` | `POLLING`. |
-| `OCEAN__ACTIONS_PROCESSOR__ENABLED` | `true`, so the integration picks up factory runs. |
+| `OCEAN__EVENT_LISTENER__TYPE` | `POLLING` (default in `.env.example` and Docker Compose). |
+| `OCEAN__ACTIONS_PROCESSOR__ENABLED` | `true` — **required** for factory runs (Ocean defaults to `false`). |
+| `OCEAN__INITIALIZE_PORT_RESOURCES` | `true` on first install; set `false` later if you only want updates, not re-seeding. |
 | `OCEAN__SCHEDULED_RESYNC_INTERVAL` | Minutes between resyncs. Optional. |
 | `OCEAN__BASE_URL` | Public URL of the integration. Only needed for webhooks. |
 | `OCEAN__INTEGRATION__CONFIG__SESSION_BASE_URL` | URL prefix for session and agent links. |
@@ -202,7 +223,7 @@ The template keeps agents, sessions and pull requests **in memory** ([`factory/c
 
 For production, back the catalog with your platform's list APIs, and have `run()` able to pick a session up again from your platform.
 
-Pull requests are linked to work items by the factory, from the URLs you report. Only GitHub pull request URLs are added to the catalog. `external_worker` is not one of Port's built-in agent providers, so Port may show its provider as unknown.
+Pull requests are linked to work items by the factory, from the URLs you report. Only GitHub pull request URLs are added to the catalog. Catalog agents and sessions use the `external_agent` provider on `_agent` / `_agent_session` (see Port `AGENT_PROVIDERS`).
 
 ## Project layout
 
@@ -224,7 +245,7 @@ examples/factory-line/     Example factory line and the guide to run it.
 ## Development
 
 ```bash
-make lint          # mypy, ruff, black, yamllint, poetry check
+make lint          # mypy, ruff, black, yamllint, poetry check (no lockfile in git; pin in your fork if needed)
 make lint/fix
 make test
 make definitions   # what Port receives at startup, in build/definitions

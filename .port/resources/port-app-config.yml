@@ -7,11 +7,11 @@ resources:
     port:
       entity:
         mappings:
-          identifier: '"external_worker:" + .id'
+          identifier: '"external_agent:" + .id'
           title: .name
           blueprint: '"_agent"'
           properties:
-            provider: '"external_worker"'
+            provider: '"external_agent"'
             external_id: .id
             description: .name
             provider_status: '"active"'
@@ -24,11 +24,11 @@ resources:
     port:
       entity:
         mappings:
-          identifier: '"external_worker:" + .id'
+          identifier: '"external_agent:" + .id'
           title: .title
           blueprint: '"_agent_session"'
           properties:
-            provider: '"external_worker"'
+            provider: '"external_agent"'
             external_id: .id
             provider_status: .status
             started_at: .started_at
@@ -37,7 +37,7 @@ resources:
             cost_usd: .cost_usd
             pull_request_urls: .pull_request_urls
           relations:
-            agent: '"external_worker:" + .agent_id'
+            agent: '"external_agent:" + .agent_id'
   - kind: pull_request
     selector:
       query: 'true'

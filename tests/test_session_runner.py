@@ -98,7 +98,7 @@ async def test_failed_checkpoints_are_reported_for_the_next_try(
         "retry": True,
         "reason": message,
     }
-    assert session.status == "error"
+    assert session.status == "failed"
 
 
 async def test_crash_reports_a_retryable_failure(httpx_mock: HTTPXMock) -> None:
@@ -115,7 +115,7 @@ async def test_crash_reports_a_retryable_failure(httpx_mock: HTTPXMock) -> None:
     assert report["outcome"] == "failed"
     assert report["retry"] is True
     assert report["reason"] == "out of memory"
-    assert catalog.sessions[session.id].status == "error"
+    assert catalog.sessions[session.id].status == "failed"
 
 
 async def test_unknown_session_starts_a_new_one() -> None:

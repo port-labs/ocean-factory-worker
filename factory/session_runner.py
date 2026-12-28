@@ -86,7 +86,7 @@ class SessionRunner(ABC):
                 session.status = "cancelled"
         except Exception as error:
             logger.exception(f"Session {session.id} failed: {error}")
-            session.status = "error"
+            session.status = "failed"
             # The next try gets the reason as feedback. Ignored if this try is closed.
             await report_safely(
                 inputs.task,

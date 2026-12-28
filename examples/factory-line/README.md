@@ -33,7 +33,7 @@ In `.env`, set:
 | `OCEAN__PORT__BASE_URL` | `https://api.port.io` (EU) or `https://api.us.port.io` (US). |
 | `OCEAN__INTEGRATION__IDENTIFIER` | Keep `acme-agents`, or choose your own and use it as `installation_id` in [`line.json`](line.json). |
 
-Keep the other values as they are. `.env` holds your credentials, so don't commit it.
+The other variables in [`.env.example`](../../.env.example) enable polling, actions processing, and first-time Port resource setup. Docker Compose sets the same factory defaults if you omit them in `.env`. `.env` holds your credentials, so don't commit it.
 
 ## 2. Run the integration
 

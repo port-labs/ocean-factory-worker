@@ -75,7 +75,7 @@ Add it under `configurations` and read it with `ocean.integration_config["snake_
 - `factory/catalog.py` is in memory. Back it with your platform's list APIs so a restart does not forget sessions.
 - Update webhook parsing in `factory/webhook.py` to your platform's payload and signature.
 - Link pull requests with `catalog.add_pull_request`, not a `work_item` relation.
-- `_agent`, `_agent_session` and `_pull_request` are Port system blueprints. Do not add them to `.port/resources`; change the mapping in `port-app-config.yml` instead.
+- `_agent`, `_agent_session` and `_pull_request` are Port system blueprints. Do not add them to `.port/resources`; change the mapping in `port-app-config.yml` instead. Use `provider: external_agent` and identifiers `external_agent:<id>`; session `provider_status` must be `running`, `idle`, `ended`, `failed`, or `cancelled`.
 
 ## 6. Check
 
